@@ -13,13 +13,13 @@ def leer_instancia(path_instancia: str):
             n, m, beta, b, c, w, u, a
 
         donde:
-            n    = cantidad de diseños
+            n    = cantidad de modelos de panel
             m    = cantidad de recursos
             beta = factor de costo de infraestructura
             b    = disponibilidad de cada recurso
-            c    = beneficio unitario de cada diseño
-            w    = consumo de potencia de cada diseño
-            u    = cota superior de produccion de cada diseño
+            c    = beneficio unitario de cada modelo de panel
+            w    = consumo de potencia de cada modelo de panel
+            u    = cota superior de produccion de cada modelo de panel
             a    = matriz de requerimientos a[i][j]
     """
 
@@ -80,9 +80,9 @@ def leer_instancia(path_instancia: str):
 
             b.append((i, valor))
 
-        elif tipo == "DISENO":
+        elif tipo in {"MODELO", "DISENO"}:
             if len(partes) != 5:
-                raise ValueError("Formato invalido en linea DISENO")
+                raise ValueError(f"Formato invalido en linea {tipo}")
 
             j = int(partes[1])
             beneficio = int(partes[2])
@@ -140,7 +140,7 @@ def leer_instancia(path_instancia: str):
 
     if len(c) != n or len(w) != n or len(u) != n:
         raise ValueError(
-            "La cantidad de diseños no coincide con N"
+            "La cantidad de modelos de panel no coincide con N"
         )
 
     if a is None:
@@ -151,7 +151,7 @@ def leer_instancia(path_instancia: str):
 
     # Ordenar segun indice para que Python tenga:
     # b[0] -> recurso 1
-    # c[0] -> diseño 1
+    # c[0] -> modelo 1
     # etc.
     b = [valor for _, valor in sorted(b)]
     c = [valor for _, valor in sorted(c)]
@@ -168,15 +168,15 @@ def leer_instancia_gc(path_instancia: str):
     Retorna ``n, m, b, c, u, a, alpha, k``. ``w``, ``beta`` y ``gamma`` no
     forman parte de estas etapas.
 
-    n    = cantidad de diseños
+    n    = cantidad de modelos de panel
     m    = cantidad de recursos
     beta = factor de costo de infraestructura
     b    = disponibilidad de cada recurso
-    c    = beneficio unitario de cada diseño
-    w    = consumo de potencia de cada diseño
-    u    = cota superior de produccion de cada diseño
+    c    = beneficio unitario de cada modelo de panel
+    w    = consumo de potencia de cada modelo de panel
+    u    = cota superior de produccion de cada modelo de panel
     a    = matriz de requerimientos a[i][j]
-    alpha = factores de ponderación que penalizan el consumo de los recursos internos i más escasos de la planta para un diseño j
+    alpha = factores de ponderacion del consumo de recursos por modelo de panel
     """
     n, m, _, b, c, _, u, a = leer_instancia(path_instancia)
 

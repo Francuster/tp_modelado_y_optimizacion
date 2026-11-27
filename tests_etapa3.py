@@ -3,11 +3,14 @@ import tempfile
 import unittest
 
 from etapa3 import (
+    analizar_requisitos_modelos,
     catalogo_inicial,
     crear_modelo_gc,
     resolver_GC,
+    resolver_GC_detallado,
     resolver_GC_pricing,
     resolver_GC_relajado,
+    resolver_mejores_catalogos,
 )
 from leer_instancia import leer_instancia_gc
 from generate_instance import generar_instancia
@@ -20,10 +23,10 @@ BETA 1.0
 GAMMA 9
 B 1 5
 B 2 5
-DISENO 1 3 2 2
-DISENO 2 4 7 3
-DISENO 3 6 1 2
-DISENO 4 7 4 2
+MODELO 1 3 2 2
+MODELO 2 4 7 3
+MODELO 3 6 1 2
+MODELO 4 7 4 2
 A 1 1 2
 A 1 2 1
 A 1 3 3
@@ -63,6 +66,22 @@ class TestGeneracionColumnas(unittest.TestCase):
         self.assertEqual(catalogo[0]["indice"], 3)
         self.assertTrue(all(x >= 0 for x in catalogo[0]["recursos"]))
 
+    def test_analisis_explica_cumplimiento_tecnologico_por_modelo(self):
+        resultado = analizar_requisitos_modelos(self.path)
+        modelos = resultado["modelos"]
+        self.assertEqual(len(modelos), 4)
+        self.assertTrue(all(modelo["cumple"] for modelo in modelos[:3]))
+        self.assertFalse(modelos[3]["cumple"])
+        self.assertAlmostEqual(modelos[3]["esfuerzo_tecnico"], 1)
+        self.assertAlmostEqual(modelos[3]["requerimiento_tecnico"], 7)
+        self.assertIn("consumo negativo de recursos: r1=-1", modelos[3]["motivos"])
+        self.assertTrue(
+            any(
+                "trade-off tecnologico insuficiente" in motivo
+                for motivo in modelos[3]["motivos"]
+            )
+        )
+
     def test_lectura_gc_separa_datos_tecnologicos(self):
         n, m, b, c, u, a, alpha, k = leer_instancia_gc(self.path)
         self.assertEqual((n, m), (4, 2))
@@ -85,6 +104,17 @@ class TestGeneracionColumnas(unittest.TestCase):
         _, _, _, _, _, _, alpha, k = leer_instancia_gc(archivo.name)
         self.assertIsInstance(alpha[0][0], float)
         self.assertIsInstance(k[0], float)
+        with open(archivo.name, "r", encoding="utf-8") as instancia:
+            self.assertIn("MODELO 1 ", instancia.read())
+
+    def test_lector_acepta_etiqueta_antigua_por_compatibilidad(self):
+        archivo = tempfile.NamedTemporaryFile(
+            mode="w", suffix=".txt", delete=False, encoding="utf-8"
+        )
+        archivo.write(INSTANCIA.replace("MODELO ", "DISENO "))
+        archivo.close()
+        self.addCleanup(os.remove, archivo.name)
+        self.assertEqual(leer_instancia_gc(archivo.name)[0:2], (4, 2))
 
     def test_pricing_devuelve_candidato_y_none_al_agotar(self):
         modelo = crear_modelo_gc(self.path, "primal", catalogo=[3])
@@ -113,9 +143,65 @@ class TestGeneracionColumnas(unittest.TestCase):
         self.assertEqual(primal[0], dual[0])
         self.assertEqual(primal[1:], dual[1:])
 
+    def test_resultado_detallado_reporta_catalogo_e_insumos(self):
+        resultado = resolver_GC_detallado(self.path, 10)
+        self.assertEqual(
+            resultado["catalogos_posibles"],
+            (1 << len(resultado["catalogo_modelos"])) - 1,
+        )
+        self.assertEqual(
+            [modelo["indice"] for modelo in resultado["modelos_catalogo"]],
+            resultado["catalogo_modelos"],
+        )
+        self.assertEqual(
+            resultado["modelos_producidos"],
+            [
+                modelo
+                for modelo in resultado["modelos_catalogo"]
+                if modelo["cantidad"] > 0
+            ],
+        )
+        self.assertEqual(resultado["recursos_disponibles"], [5, 5])
+        self.assertEqual(
+            resultado["recursos_utilizados"],
+            [
+                sum(
+                    modelo["recursos_unitarios"][i] * modelo["cantidad"]
+                    for modelo in resultado["modelos_producidos"]
+                )
+                for i in range(2)
+            ],
+        )
+        self.assertEqual(
+            resultado["recursos_no_utilizados"],
+            [
+                resultado["recursos_disponibles"][i]
+                - resultado["recursos_utilizados"][i]
+                for i in range(2)
+            ],
+        )
+
+    def test_mejores_catalogos_ordenados_por_beneficio(self):
+        candidatos = resolver_mejores_catalogos(
+            self.path,
+            [1, 2, 3],
+            segundos=5,
+            limite=10,
+        )
+        catalogos = candidatos["catalogos"]
+        self.assertEqual(len(catalogos), 7)
+        beneficios = [candidato["beneficio_total"] for candidato in catalogos]
+        self.assertEqual(beneficios, sorted(beneficios, reverse=True))
+        self.assertTrue(
+            all(candidato["estado"] == "optimal" for candidato in catalogos)
+        )
+        self.assertEqual(catalogos[0]["modelos"], [1, 2, 3])
+        self.assertTrue(candidatos["ranking_completo"])
+        self.assertTrue(candidatos["resoluciones_optimas"])
+
     def test_w_no_afecta_las_etapas_gc(self):
         original = resolver_GC(self.path, 10)
-        contenido = INSTANCIA.replace("DISENO 2 4 7 3", "DISENO 2 4 900 3")
+        contenido = INSTANCIA.replace("MODELO 2 4 7 3", "MODELO 2 4 900 3")
         archivo = tempfile.NamedTemporaryFile(
             mode="w", suffix=".txt", delete=False, encoding="utf-8"
         )

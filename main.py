@@ -5,7 +5,11 @@ import glob
 import os
 import time
 
-from etapa3 import resolver_GC_detallado
+from etapa3 import (
+    analizar_requisitos_modelos,
+    resolver_GC_detallado,
+    resolver_mejores_catalogos,
+)
 from etapa4 import resolver_GC_nativo_detallado
 
 
@@ -22,6 +26,16 @@ def ejecutar_run(nombre, funcion, instancia, segundos, **kwargs):
             segundos,
             **kwargs,
         )
+        ranking = resolver_mejores_catalogos(
+            instancia,
+            resultado["catalogo_modelos"],
+            segundos,
+        )
+        resultado["mejores_catalogos"] = ranking["catalogos"]
+        resultado["ranking_catalogos_completo"] = ranking["ranking_completo"]
+        resultado["resoluciones_catalogos_optimas"] = ranking[
+            "resoluciones_optimas"
+        ]
         objetivo = resultado["objetivo"]
         restricciones = resultado["restricciones"]
         variables = resultado["variables"]
@@ -44,23 +58,133 @@ def ejecutar_run(nombre, funcion, instancia, segundos, **kwargs):
         + (f" | {error}" if error else "")
     )
     if estado == "ok":
-        disenos = resultado["disenos_seleccionados"]
+        modelos_catalogo = resultado["modelos_catalogo"]
+        catalogo = resultado["catalogo_modelos"]
         print(
-            f"  Variables MIP={variables}; "
-            f"disenos seleccionados={len(disenos)} "
-            "(variables con cantidad positiva)"
+            f"  Modelos en el catalogo generado={len(catalogo)}; "
+            f"catalogos candidatos posibles={resultado['catalogos_posibles']} "
+            "(subconjuntos no vacios)"
         )
-        if disenos:
-            for diseno in disenos:
-                print(
-                    f"  Diseno {diseno['indice']}: "
-                    f"cantidad={diseno['cantidad']}, "
-                    f"beneficio unitario={diseno['beneficio_unitario']:.2f}, "
-                    f"beneficio total={diseno['beneficio_total']:.2f}"
-                )
-        else:
-            print("  No se seleccionaron disenos.")
+        print(
+            "  Catalogos ordenados por beneficio; los empates favorecen "
+            "catálogos con más modelos."
+        )
+        imprimir_tabla_catalogo(
+            modelos_catalogo,
+            resultado["mejores_catalogos"],
+            resultado["ranking_catalogos_completo"],
+            resultado["resoluciones_catalogos_optimas"],
+        )
+        imprimir_insumos(
+            "Insumos utilizados por el mejor catalogo:",
+            resultado["recursos_utilizados"],
+        )
+        imprimir_insumos(
+            "Insumos no utilizados:",
+            resultado["recursos_no_utilizados"],
+        )
     return estado == "ok"
+
+
+def imprimir_tabla_catalogo(
+    modelos_catalogo,
+    mejores_catalogos,
+    ranking_completo=True,
+    resoluciones_optimas=True,
+):
+    if not modelos_catalogo:
+        print("  No se genero ningun catalogo de modelos elegibles.")
+        return
+    if not mejores_catalogos:
+        print("  No se pudo evaluar ningun candidato dentro del limite de tiempo.")
+        return
+
+    encabezados = ["Ranking"] + [
+        f"Modelo {modelo['indice']} (paneles)" for modelo in modelos_catalogo
+    ] + ["Beneficio total"]
+    filas = []
+    for ranking, candidato in enumerate(mejores_catalogos, start=1):
+        incluidos = set(candidato["modelos"])
+        filas.append(
+            [str(ranking)]
+            + [
+                (
+                    str(candidato["cantidades"].get(modelo["indice"], 0))
+                    if modelo["indice"] in incluidos
+                    else "-"
+                )
+                for modelo in modelos_catalogo
+            ]
+            + [f"{candidato['beneficio_total']:g}"]
+        )
+    anchos = [
+        max(
+            [len(encabezado)]
+            + [len(fila[indice]) for fila in filas]
+        )
+        for indice, encabezado in enumerate(encabezados)
+    ]
+
+    def fila(celdas):
+        return "  | " + " | ".join(
+            valor.center(ancho)
+            for valor, ancho in zip(celdas, anchos)
+        ) + " |"
+
+    print("  Mejores candidatos de catalogo (cantidad de paneles por modelo):")
+    print(fila(encabezados))
+    print("  |-" + "-|-".join("-" * ancho for ancho in anchos) + "-|")
+    for valores in filas:
+        print(fila(valores))
+    if not ranking_completo:
+        print("  Aviso: el limite de tiempo impidio evaluar suficientes catalogos.")
+    if not resoluciones_optimas:
+        print(
+            "  Aviso: al menos un candidato no se resolvio hasta optimal; "
+            "el ranking puede ser aproximado."
+        )
+
+
+def imprimir_insumos(etiqueta, valores, por_linea=8):
+    print(f"  {etiqueta}")
+    for inicio in range(0, len(valores), por_linea):
+        tramo = valores[inicio:inicio + por_linea]
+        print(
+            "    "
+            + ", ".join(
+                f"r{inicio + i + 1}={valor:g}"
+                for i, valor in enumerate(tramo)
+            )
+        )
+
+
+def imprimir_evaluacion_modelos(modelos):
+    print("  Evaluacion de requisitos tecnologicos por modelo:")
+    for modelo in modelos:
+        estado = "CUMPLE" if modelo["cumple"] else "NO CUMPLE"
+        comparador = (
+            ">="
+            if modelo["esfuerzo_tecnico"] >= modelo["requerimiento_tecnico"]
+            else "<"
+        )
+        print(
+            f"  Modelo {modelo['indice']}: {estado} | "
+            f"beneficio={modelo['beneficio']:g} | cota={modelo['cota']:g}"
+        )
+        consumos = ", ".join(
+            f"r{i + 1}={valor:g}"
+            for i, valor in enumerate(modelo["recursos"])
+        )
+        print(f"    Consumo unitario: {consumos}")
+        print(
+            "    Trade-off: sum(alpha*a)="
+            f"{modelo['esfuerzo_tecnico']:.4f} {comparador} "
+            f"k*c={modelo['requerimiento_tecnico']:.4f}"
+        )
+        if modelo["motivos"]:
+            print("    Motivo(s): " + "; ".join(modelo["motivos"]))
+        else:
+            print("    Cumple todos los requisitos y puede ser candidato.")
 
 
 def main():
@@ -115,6 +239,15 @@ def main():
 
     for instancia in instancias:
         print(f"\n[{os.path.basename(instancia)}]")
+        try:
+            analisis = analizar_requisitos_modelos(instancia)
+            imprimir_insumos(
+                "Insumos disponibles antes de las etapas:",
+                analisis["recursos_disponibles"],
+            )
+            imprimir_evaluacion_modelos(analisis["modelos"])
+        except (OSError, ValueError) as exc:
+            print(f"  No se pudieron leer los insumos: {exc}")
 
         if args.etapa in ("3", "ambas"):
             variantes = (

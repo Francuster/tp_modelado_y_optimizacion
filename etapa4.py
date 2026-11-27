@@ -36,37 +36,37 @@ class _PricerGC(Pricer):
         ]
         usados = {d["indice"] for d in self.catalogo}
         mejor = None
-        for diseno in self.contexto["datos"]["disenos"]:
-            if diseno["indice"] in usados:
+        for modelo_panel in self.contexto["datos"]["modelos_paneles"]:
+            if modelo_panel["indice"] in usados:
                 continue
-            reducido = diseno["beneficio"] - sum(
-                duales[i] * diseno["recursos"][i]
+            reducido = modelo_panel["beneficio"] - sum(
+                duales[i] * modelo_panel["recursos"][i]
                 for i in range(self.contexto["datos"]["m"])
             )
             if reducido > _TOLERANCIA_COSTO_REDUCIDO and (
                 mejor is None or reducido > mejor[1]
             ):
-                mejor = (diseno, reducido)
+                mejor = (modelo_panel, reducido)
         if mejor is None:
             return {"result": SCIP_RESULT.SUCCESS}
 
-        diseno = mejor[0]
+        modelo_panel = mejor[0]
         variable = self.model.addVar(
-            name=f"x_{diseno['indice']}",
+            name=f"x_{modelo_panel['indice']}",
             vtype="CONTINUOUS",
             lb=0,
-            ub=diseno["cota"],
-            obj=diseno["beneficio"],
+            ub=modelo_panel["cota"],
+            obj=modelo_panel["beneficio"],
             pricedVar=True,
         )
         for i, row in enumerate(self.restricciones):
-            self.model.addVarToRow(row, variable, diseno["recursos"][i])
-        self.catalogo.append(deepcopy(diseno))
+            self.model.addVarToRow(row, variable, modelo_panel["recursos"][i])
+        self.catalogo.append(deepcopy(modelo_panel))
         return {"result": SCIP_RESULT.SUCCESS}
 
 
 def resolver_GC_nativo_detallado(path_instancia, segundos, imprimir_archivo=False):
-    """Retorna el MIP final con los atributos de sus diseños seleccionados."""
+    """Retorna el MIP final con los atributos de los modelos producidos."""
     if segundos < 0:
         raise ValueError("segundos debe ser no negativo")
 

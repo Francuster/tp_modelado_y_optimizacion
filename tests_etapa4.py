@@ -24,7 +24,7 @@ class TestEtapa4(unittest.TestCase):
             incluir_tradeoff=True,
         )
 
-    def test_instancia_generada_incluye_disenos_validos(self):
+    def test_instancia_generada_incluye_modelos_validos(self):
         n, m, _, _, _, _, alpha, k = leer_instancia_gc(self.path)
         self.assertEqual((n, m), (8, 3))
         self.assertEqual(len(alpha), m)
