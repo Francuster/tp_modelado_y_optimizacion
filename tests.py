@@ -29,9 +29,9 @@ class TestLeerInstancia(unittest.TestCase):
         BETA 1.5
         B 1 100
         B 2 80
-        DISENO 1 20 2 10
-        DISENO 2 30 3 20
-        DISENO 3 40 1 15
+        MODELO 1 20 2 10
+        MODELO 2 30 3 20
+        MODELO 3 40 1 15
         A 1 1 5
         A 1 2 10
         A 1 3 8

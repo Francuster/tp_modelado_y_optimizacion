@@ -37,7 +37,7 @@ MIN_BETA, MAX_BETA = 0.5, 3.5
 # Rangos para recursos disponibles (b_i)
 MIN_RECURSO_B, MAX_RECURSO_B = 50, 150
 
-# Rangos por diseño (Beneficio c_j, Potencia w_j, Cota u_j)
+# Rangos por modelo de panel (Beneficio c_j, Potencia w_j, Cota u_j)
 MIN_BENEFICIO_C, MAX_BENEFICIO_C = 10, 100
 MIN_POTENCIA_W, MAX_POTENCIA_W = 1, 5
 MIN_COTA_U, MAX_COTA_U = 20, 50
@@ -60,7 +60,7 @@ def generar_instancia(
 
     Parámetros:
     - filename: Ruta o nombre del archivo de salida.
-    - N: Cantidad de diseños de paneles acústicos.
+    - N: Cantidad de modelos de paneles acústicos.
     - M: Cantidad de recursos internos limitados.
     - seed: Semilla para la reproducibilidad (opcional).
     - restrictiva: True para instancias difíciles
@@ -76,7 +76,7 @@ def generar_instancia(
     # Recursos disponibles b_i (para cada i en M)
     b = [random.randint(MIN_RECURSO_B, MAX_RECURSO_B) // divisor_b for _ in range(M)]
 
-    # Datos por diseño j en N (c_j, w_j, u_j, y consumo de recursos a_ij)
+    # Datos por modelo de panel j en N (c_j, w_j, u_j y consumos a_ij)
     c = []  # Beneficio unitario
     w = []  # Consumo de potencia unitario
     u = []  # Cota superior de fabricación
@@ -102,11 +102,11 @@ def generar_instancia(
         for i in range(M):
             f.write(f"B {i + 1} {b[i]}\n")
             
-        f.write("\n# Datos por diseño (Beneficio c_j, Potencia w_j, Cota u_j)\n")
+        f.write("\n# Datos por modelo de panel (Beneficio c_j, Potencia w_j, Cota u_j)\n")
         for j in range(N):
-            f.write(f"DISENO {j + 1} {c[j]} {w[j]} {u[j]}\n")
+            f.write(f"MODELO {j + 1} {c[j]} {w[j]} {u[j]}\n")
             
-        f.write("\n# Requerimiento de recursos (a_ij por recurso i y diseño j)\n")
+        f.write("\n# Requerimiento de recursos (a_ij por recurso i y modelo j)\n")
         for i in range(M):
             for j in range(N):
                 f.write(f"A {i + 1} {j + 1} {a[i][j]}\n")

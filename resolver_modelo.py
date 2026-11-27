@@ -106,7 +106,7 @@ def resolver_modelo(path_instancia: str, segundos: float, tau: int):
 
         sol = model.getBestSol()
 
-        # Tiene un array con las cantidad producidas de los diseños para llegar a la mejor solucion
+        # Contiene las cantidades producidas de cada modelo de panel.
         solucion = [
             int(round(float(model.getSolVal(sol, x[j]))))
             for j in range(n)
