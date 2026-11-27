@@ -137,6 +137,10 @@ class TestMain(unittest.TestCase):
             "beneficio": 12,
             "cota": 8,
             "recursos": (2, -1),
+            "potencia": 2,
+            "gamma": 0.05,
+            "esfuerzo_recursos": 3.4,
+            "aporte_potencia": 0.1,
             "esfuerzo_tecnico": 3.5,
             "requerimiento_tecnico": 9,
             "cumple": False,
@@ -149,7 +153,11 @@ class TestMain(unittest.TestCase):
             main.imprimir_evaluacion_modelos([modelo])
         texto = salida.getvalue()
         self.assertIn("Modelo 2: NO CUMPLE", texto)
-        self.assertIn("Trade-off: sum(alpha*a)=3.5000 < k*c=9.0000", texto)
+        self.assertIn(
+            "Trade-off: sum(alpha*a) + gamma*w = 3.4000 + 0.1000 "
+            "(gamma=0.05 x w=2) = 3.5000 < k*c=9.0000",
+            texto,
+        )
         self.assertIn("consumo negativo de recursos: r2=-1", texto)
 
     def test_sin_instancias_devuelve_error(self):

@@ -12,7 +12,7 @@ from etapa3 import (
     resolver_GC_relajado,
     resolver_mejores_catalogos,
 )
-from leer_instancia import leer_instancia_gc
+from leer_instancia import leer_instancia_gc, leer_instancia_gc_completo
 from generate_instance import generar_instancia
 
 
@@ -72,21 +72,60 @@ class TestGeneracionColumnas(unittest.TestCase):
         self.assertEqual(len(modelos), 4)
         self.assertTrue(all(modelo["cumple"] for modelo in modelos[:3]))
         self.assertFalse(modelos[3]["cumple"])
-        self.assertAlmostEqual(modelos[3]["esfuerzo_tecnico"], 1)
+        self.assertAlmostEqual(modelos[0]["esfuerzo_recursos"], 3)
+        self.assertAlmostEqual(modelos[0]["aporte_potencia"], 18)
+        self.assertAlmostEqual(modelos[0]["esfuerzo_tecnico"], 21)
+        self.assertAlmostEqual(modelos[3]["esfuerzo_tecnico"], 37)
         self.assertAlmostEqual(modelos[3]["requerimiento_tecnico"], 7)
         self.assertIn("consumo negativo de recursos: r1=-1", modelos[3]["motivos"])
-        self.assertTrue(
-            any(
-                "trade-off tecnologico insuficiente" in motivo
-                for motivo in modelos[3]["motivos"]
-            )
+        self.assertFalse(any("trade-off" in motivo for motivo in modelos[3]["motivos"]))
+
+    def test_potencia_y_gamma_pueden_cambiar_el_cumplimiento(self):
+        archivo = tempfile.NamedTemporaryFile(
+            mode="w", suffix=".txt", delete=False, encoding="utf-8"
         )
+        self.addCleanup(os.remove, archivo.name)
+        archivo.write(INSTANCIA.replace("K 1 1", "K 1 5"))
+        archivo.close()
+
+        modelo = analizar_requisitos_modelos(archivo.name)["modelos"][0]
+        self.assertEqual(modelo["esfuerzo_recursos"], 3)
+        self.assertEqual(modelo["aporte_potencia"], 18)
+        self.assertTrue(modelo["cumple"])
+
+        contenido_sin_gamma = INSTANCIA.replace("K 1 1", "K 1 5").replace(
+            "GAMMA 9", "GAMMA 0"
+        )
+        archivo_sin_gamma = tempfile.NamedTemporaryFile(
+            mode="w", suffix=".txt", delete=False, encoding="utf-8"
+        )
+        self.addCleanup(os.remove, archivo_sin_gamma.name)
+        archivo_sin_gamma.write(contenido_sin_gamma)
+        archivo_sin_gamma.close()
+        modelo = analizar_requisitos_modelos(archivo_sin_gamma.name)["modelos"][0]
+        self.assertFalse(modelo["cumple"])
+
+        contenido_sin_potencia = INSTANCIA.replace("K 1 1", "K 1 5").replace(
+            "MODELO 1 3 2 2", "MODELO 1 3 0 2"
+        )
+        archivo_sin_potencia = tempfile.NamedTemporaryFile(
+            mode="w", suffix=".txt", delete=False, encoding="utf-8"
+        )
+        self.addCleanup(os.remove, archivo_sin_potencia.name)
+        archivo_sin_potencia.write(contenido_sin_potencia)
+        archivo_sin_potencia.close()
+        modelo = analizar_requisitos_modelos(archivo_sin_potencia.name)["modelos"][0]
+        self.assertFalse(modelo["cumple"])
+        self.assertIn("trade-off tecnologico insuficiente", modelo["motivos"][0])
 
     def test_lectura_gc_separa_datos_tecnologicos(self):
         n, m, b, c, u, a, alpha, k = leer_instancia_gc(self.path)
         self.assertEqual((n, m), (4, 2))
         self.assertEqual((alpha[0][1], k[1]), (2, 1))
         self.assertEqual((b[0], c[1], u[1], a[0][1]), (5, 4, 3, 1))
+        datos = leer_instancia_gc_completo(self.path)
+        self.assertEqual(datos[4], [2, 7, 1, 4])
+        self.assertEqual(datos[8], 9)
 
     def test_lee_floats_de_generate_instance(self):
         archivo = tempfile.NamedTemporaryFile(

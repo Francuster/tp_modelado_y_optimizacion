@@ -161,27 +161,11 @@ def leer_instancia(path_instancia: str):
     return n, m, beta, b, c, w, u, a
 
 
-def leer_instancia_gc(path_instancia: str):
-    """
-    Lee los datos necesarios para las etapas 3 y 4.
-
-    Retorna ``n, m, b, c, u, a, alpha, k``. ``w``, ``beta`` y ``gamma`` no
-    forman parte de estas etapas.
-
-    n    = cantidad de modelos de panel
-    m    = cantidad de recursos
-    beta = factor de costo de infraestructura
-    b    = disponibilidad de cada recurso
-    c    = beneficio unitario de cada modelo de panel
-    w    = consumo de potencia de cada modelo de panel
-    u    = cota superior de produccion de cada modelo de panel
-    a    = matriz de requerimientos a[i][j]
-    alpha = factores de ponderacion del consumo de recursos por modelo de panel
-    """
-    n, m, _, b, c, _, u, a = leer_instancia(path_instancia)
-
+def _leer_datos_gc(path_instancia: str):
+    n, m, _, b, c, w, u, a = leer_instancia(path_instancia)
     alpha = [[None for _ in range(n)] for _ in range(m)]
     k = [None for _ in range(n)]
+    gamma = None
 
     with open(path_instancia, "r", encoding="utf-8") as archivo:
         for numero_linea, linea in enumerate(archivo, start=1):
@@ -221,7 +205,7 @@ def leer_instancia_gc(path_instancia: str):
                     raise ValueError(
                         f"Formato invalido en linea GAMMA ({numero_linea})"
                     )
-                float(partes[1])
+                gamma = float(partes[1])
 
     if any(valor is None for fila in alpha for valor in fila):
         raise ValueError("Faltan parametros ALPHA para la instancia")
@@ -235,5 +219,32 @@ def leer_instancia_gc(path_instancia: str):
         raise ValueError("Los parametros ALPHA deben ser no negativos")
     if any(valor < 0 for valor in k):
         raise ValueError("Los parametros K deben ser no negativos")
+    if gamma is not None and not math.isfinite(gamma):
+        raise ValueError("El parametro GAMMA debe ser finito")
+    if gamma is not None and gamma < 0:
+        raise ValueError("El parametro GAMMA debe ser no negativo")
 
+    return n, m, b, c, w, u, a, alpha, gamma, k
+
+
+def leer_instancia_gc(path_instancia: str):
+    """
+    Lee los datos GC conservando la tupla publica historica.
+
+    Retorna ``n, m, b, c, u, a, alpha, k``. Para acceder tambien a ``w`` y
+    ``gamma`` se puede usar ``leer_instancia_gc_completo``.
+    """
+    n, m, b, c, _, u, a, alpha, _, k = _leer_datos_gc(path_instancia)
     return n, m, b, c, u, a, alpha, k
+
+
+def leer_instancia_gc_completo(path_instancia: str):
+    """
+    Retorna ``n, m, b, c, w, u, a, alpha, gamma, k`` para el trade-off.
+
+    GAMMA es obligatorio porque participa del requisito tecnologico.
+    """
+    datos = _leer_datos_gc(path_instancia)
+    if datos[8] is None:
+        raise ValueError("Falta el parametro GAMMA para el trade-off tecnologico")
+    return datos

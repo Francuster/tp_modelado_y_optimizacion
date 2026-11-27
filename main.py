@@ -177,7 +177,10 @@ def imprimir_evaluacion_modelos(modelos):
         )
         print(f"    Consumo unitario: {consumos}")
         print(
-            "    Trade-off: sum(alpha*a)="
+            "    Trade-off: sum(alpha*a) + gamma*w = "
+            f"{modelo['esfuerzo_recursos']:.4f} + "
+            f"{modelo['aporte_potencia']:.4f} "
+            f"(gamma={modelo['gamma']:g} x w={modelo['potencia']:g}) = "
             f"{modelo['esfuerzo_tecnico']:.4f} {comparador} "
             f"k*c={modelo['requerimiento_tecnico']:.4f}"
         )

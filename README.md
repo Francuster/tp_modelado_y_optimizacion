@@ -11,7 +11,7 @@ La implementación manual está en `etapa3.py`:
 
 La implementación nativa está separada en `etapa4.py`; `resolver_GC_nativo(path_instancia, segundos, imprimir_archivo=False)` integra un `Pricer` de PySCIPOpt y luego resuelve el MIP entero final.
 
-Las instancias para ambas etapas se generan con `generate_instance.py`, usando `generar_instancia(..., incluir_tradeoff=True)`. Cada modelo de panel se serializa con la etiqueta `MODELO`; el lector también acepta `DISENO` en instancias antiguas. `leer_instancia_gc` carga los coeficientes decimales `ALPHA` y `K`. Los modelos candidatos deben tener consumos no negativos y satisfacer `sum(alpha[i][j] * a[i][j]) >= k[j] * c[j]`. Por requisito, ni `w` ni `gamma` participan en las etapas 3 y 4. `generacion_columnas.py` mantiene los nombres de importación anteriores por compatibilidad.
+Las instancias para ambas etapas se generan con `generate_instance.py`, usando `generar_instancia(..., incluir_tradeoff=True)`. Cada modelo de panel se serializa con la etiqueta `MODELO`; el lector también acepta `DISENO` en instancias antiguas. Los modelos candidatos deben tener consumos no negativos y satisfacer `sum(alpha[i][j] * a[i][j]) + gamma * w[j] >= k[j] * c[j]`. `w` y `gamma` solo aportan al filtro tecnológico; no son variables ni modifican la función objetivo. `generacion_columnas.py` mantiene los nombres de importación anteriores por compatibilidad.
 
 Pruebas separadas: `python -m unittest tests_etapa3 -v` y `python -m unittest tests_etapa4 -v`. Ejecutar toda la suite: `python -m unittest discover -v`.
 

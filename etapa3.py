@@ -8,7 +8,7 @@ from weakref import WeakKeyDictionary
 
 from pyscipopt import Model, Pricer, SCIP_PARAMSETTING, SCIP_RESULT
 
-from leer_instancia import leer_instancia_gc
+from leer_instancia import leer_instancia_gc_completo
 
 
 _CONTEXTOS = WeakKeyDictionary()
@@ -39,13 +39,17 @@ def _leer_datos(path_instancia):
 
 def analizar_requisitos_modelos(path_instancia):
     """Evalua y explica la elegibilidad tecnologica de cada modelo."""
-    n, m, b, c, u, a, alpha, k = leer_instancia_gc(path_instancia)
+    n, m, b, c, w, u, a, alpha, gamma, k = leer_instancia_gc_completo(
+        path_instancia
+    )
     modelos = []
     for j in range(n):
         recursos = tuple(a[i][j] for i in range(m))
-        esfuerzo_tecnico = sum(
+        esfuerzo_recursos = sum(
             alpha[i][j] * recursos[i] for i in range(m)
         )
+        aporte_potencia = gamma * w[j]
+        esfuerzo_tecnico = esfuerzo_recursos + aporte_potencia
         requerimiento_tecnico = k[j] * c[j]
         motivos = []
         consumos_negativos = [
@@ -60,6 +64,8 @@ def analizar_requisitos_modelos(path_instancia):
             )
         if c[j] < 0:
             motivos.append("beneficio unitario negativo")
+        if w[j] < 0:
+            motivos.append("potencia negativa")
         if u[j] < 0:
             motivos.append("cota de produccion negativa")
         if esfuerzo_tecnico < requerimiento_tecnico:
@@ -71,7 +77,11 @@ def analizar_requisitos_modelos(path_instancia):
             "indice": j + 1,
             "beneficio": c[j],
             "recursos": recursos,
+            "potencia": w[j],
+            "gamma": gamma,
             "cota": u[j],
+            "esfuerzo_recursos": esfuerzo_recursos,
+            "aporte_potencia": aporte_potencia,
             "esfuerzo_tecnico": esfuerzo_tecnico,
             "requerimiento_tecnico": requerimiento_tecnico,
             "cumple": not motivos,
