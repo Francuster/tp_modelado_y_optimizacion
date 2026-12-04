@@ -156,8 +156,18 @@ def _solucion(model, xs):
     return float(model.getSolObjVal(sol)), [float(model.getSolVal(sol,x)) for x in xs]
 
 
+def _solucion_con_cero_factible(model, xs, ins):
+    """Usa la mejor solución de SCIP; si no existe, conserva x=0 cuando es factible."""
+    obj, vals = _solucion(model, xs)
+    if obj is not None:
+        return obj, vals, "scip"
+    if all(bi >= 0 for bi in ins.b):
+        return 0.0, [0.0 for _ in xs], "cero_factible"
+    return None, None, "sin_incumbente"
+
+
 def _pricing_exact(ins: Instancia, duales: Iterable[float], existentes: list[Diseno], segundos: float,
-                   tolerancia: float=1e-7) -> tuple[Optional[Diseno], float, str]:
+                   tolerancia: float=1e-7, modo: str="primal") -> tuple[Optional[Diseno], float, str]:
     """Pricing MILP exacto sobre c=10..100, w=1..5, a_i=0..30.
     Una cota u=50 domina a cotas menores para un mismo (c,w,a).
     """
@@ -176,10 +186,12 @@ def _pricing_exact(ins: Instancia, duales: Iterable[float], existentes: list[Dis
     model.addCons(trade >= k_expr, name="tradeoff")
     # Excluir patrones ya existentes, incluyendo los originales con a negativo.
     for h,d in enumerate(existentes):
-        if 10 <= d.c <= 100 and 1 <= d.w <= 5 and all(0 <= q <= 30 for q in d.a):
+        if d.u == 50 and 10 <= d.c <= 100 and 1 <= d.w <= 5 and all(0 <= q <= 30 for q in d.a):
             expr=z[d.c]+y[d.w]+quicksum(v[i,d.a[i]] for i in range(ins.m))
             model.addCons(expr <= ins.m+1, name=f"nogood_{h}")
-    model.setObjective(c_expr-quicksum(pi[i]*a_expr[i] for i in range(ins.m)),"maximize")
+    rc_expr = c_expr-quicksum(pi[i]*a_expr[i] for i in range(ins.m))
+    # En el dual, la violación de la fila está ponderada por u_j.
+    model.setObjective((50.0*rc_expr if modo == "dual" else rc_expr), "maximize")
     model.optimize()
     status=model.getStatus(); obj=None; nuevo=None
     if model.getNSols()>0:
@@ -194,8 +206,9 @@ def _pricing_exact(ins: Instancia, duales: Iterable[float], existentes: list[Dis
     for original in ins.disenos:
         if original.clave() not in claves and original.cumple_tradeoff(ins.gamma):
             rc_original=original.c-sum(pi[i]*original.a[i] for i in range(ins.m))
-            if rc_original > (obj if obj is not None else float("-inf")):
-                nuevo=original; obj=rc_original
+            score_original=original.u*rc_original if modo == "dual" else rc_original
+            if score_original > (obj if obj is not None else float("-inf")):
+                nuevo=original; obj=score_original
     return nuevo, (float(obj) if obj is not None else float("-inf")), status
 
 
@@ -208,36 +221,58 @@ def resolver_GC_relajado(modelo, catalogo):
             "objetivo":float(model.getObjVal()),"variables":[float(model.getVal(x)) for x in xs],"estado":str(status)}
 
 
+def _cota_dual_segura(model):
+    try:
+        if str(model.getStatus()).lower() == "unknown":
+            return None
+        value = float(model.getDualbound())
+        return value if math.isfinite(value) and abs(value) < 1e+18 else None
+    except Exception:
+        return None
+
+
 def _resolver_primal(ins, limite, imprimir=False):
-    start=time.monotonic(); deadline=start+limite; cat=catalogo_inicial_from_instance(ins)
-    model,cons,xs=_modelo_primal(ins,cat,False,"cg_primal_lp")
-    # SCIP debe conservar las filas para extraer duales fiables.
-    model.setPresolve(SCIP_PARAMSETTING.OFF)
-    historial=[]; iteraciones=0; status="unknown"
-    while time.monotonic()<deadline:
-        rem=deadline-time.monotonic()
-        if rem<=0.05: break
-        model.setRealParam("limits/time",rem); model.optimize(); status=str(model.getStatus())
-        if model.getNSols()==0: break
-        zlp=float(model.getObjVal()); pi=_duales_recursos(model, cons)
-        historial.append(zlp); iteraciones+=1
-        rem=deadline-time.monotonic()
-        if rem<=0.1: break
-        nuevo,rc,pstatus=_pricing_exact(ins,pi,cat,rem)
-        if nuevo is None or rc<=1e-7: break
-        model.freeTransform()
+    """CG primal manual. Reconstruye el maestro en cada iteración para evitar
+    coeficientes agregados sobre restricciones transformadas/obsoletas.
+    Reserva 30% del tiempo para el MIP final y conserva incumbente + cota.
+    """
+    start=time.monotonic(); deadline=start+float(limite)
+    fase_cg_deadline=start+0.70*float(limite)
+    cat=catalogo_inicial_from_instance(ins)
+    historial=[]; iteraciones=0; estado_cg="sin_iniciar"; lp_bound=None
+    while time.monotonic() < fase_cg_deadline-0.05:
+        rem=fase_cg_deadline-time.monotonic()
+        if rem <= 0.10: break
+        lp, cons, xs = _modelo_primal(ins, cat, False, "cg_primal_lp")
+        lp.setPresolve(SCIP_PARAMSETTING.OFF)
+        lp.setRealParam("limits/time", rem)
+        lp.optimize(); estado_cg=str(lp.getStatus())
+        if lp.getNSols()==0:
+            break
+        zlp=float(lp.getObjVal()); pi=_duales_recursos(lp,cons)
+        historial.append(zlp); lp_bound=_cota_dual_segura(lp); iteraciones+=1
+        rem=fase_cg_deadline-time.monotonic()
+        if rem <= 0.10: break
+        nuevo,rc,pstatus=_pricing_exact(ins,pi,cat,rem,modo="primal")
+        if nuevo is None or rc<=1e-7:
+            if pstatus == "optimal": estado_cg="optimal_pricing"
+            else: estado_cg=f"pricing_{pstatus}"
+            break
+        if nuevo.clave() in {d.clave() for d in cat}:
+            estado_cg="pricing_patron_repetido"; break
         cat.append(nuevo)
-        x=model.addVar(name=f"x_{len(cat)-1}",vtype="C",lb=0,ub=nuevo.u,obj=nuevo.c)
-        for i in range(ins.m): model.addCoefLinear(cons[i],x,nuevo.a[i])
-        xs.append(x)
-    # MIP final: presupuesto restante estricto.
-    rem=max(0.0,deadline-time.monotonic()); mip,mc,mx=_modelo_primal(ins,cat,True,"cg_primal_mip")
+    rem=max(0.0,deadline-time.monotonic())
+    mip,mc,mx=_modelo_primal(ins,cat,True,"cg_primal_mip")
     mip.setPresolve(SCIP_PARAMSETTING.DEFAULT)
-    if rem>0.02: mip.setRealParam("limits/time",rem); mip.optimize()
-    obj,vals=_solucion(mip,mx); st=str(mip.getStatus())
+    if rem>0.02:
+        mip.setRealParam("limits/time",rem); mip.optimize()
+    obj,vals,fuente=_solucion_con_cero_factible(mip,mx,ins); st=str(mip.getStatus())
     if imprimir: _exportar(mip,obj,vals,"cg_primal")
-    return {"objetivo":obj,"restricciones":mip.getNConss(),"variables":mip.getNVars(),"estado":st,
-            "columnas":len(cat),"iteraciones":iteraciones,"zlp":historial,"tiempo":time.monotonic()-start,"catalogo":cat}
+    return {"objetivo":obj,"fuente_objetivo":fuente,
+            "cota_dual":(historial[-1] if historial and estado_cg=="optimal_pricing" else None),
+            "restricciones":mip.getNConss(),"variables":mip.getNVars(),"estado":st,"estado_cg":estado_cg,
+            "columnas":len(cat),"iteraciones":iteraciones,"zlp":historial,
+            "tiempo":time.monotonic()-start,"catalogo":cat}
 
 
 def catalogo_inicial_from_instance(ins: Instancia, max_columnas=12):
@@ -246,45 +281,58 @@ def catalogo_inicial_from_instance(ins: Instancia, max_columnas=12):
     return validos[:max(1,max_columnas)]
 
 
-def _resolver_dual(ins, limite, imprimir=False):
-    start=time.monotonic(); deadline=start+limite; cat=catalogo_inicial_from_instance(ins)
-    _require_scip(); model=Model("cg_dual_lp"); model.setMinimize()
+def _modelo_dual_restringido(ins, cat):
+    model=Model("cg_dual_lp"); model.setMinimize()
     pi=[model.addVar(name=f"pi_{i}",lb=0,obj=ins.b[i]) for i in range(ins.m)]
-    qs=[]; rows=[]
+    qs=[]
     for j,d in enumerate(cat):
         q=model.addVar(name=f"q_{j}",lb=0,obj=d.u)
-        row=model.addCons(quicksum(d.a[i]*pi[i] for i in range(ins.m))+q>=d.c,name=f"patron_{j}")
-        qs.append(q); rows.append(row)
-    hist=[]; it=0; status="unknown"
-    while time.monotonic()<deadline:
-        rem=deadline-time.monotonic()
-        if rem<=0.05: break
-        model.setRealParam("limits/time",rem); model.optimize(); status=str(model.getStatus())
+        model.addCons(quicksum(d.a[i]*pi[i] for i in range(ins.m))+q>=d.c,name=f"patron_{j}")
+        qs.append(q)
+    return model,pi,qs
+
+
+def _resolver_dual(ins, limite, imprimir=False):
+    """Generación de filas en el dual, reconstruyendo el maestro por iteración.
+    El pricing maximiza u*(c-pi*a), que es la violación correcta de la fila.
+    """
+    start=time.monotonic(); deadline=start+float(limite)
+    fase_cg_deadline=start+0.70*float(limite)
+    cat=catalogo_inicial_from_instance(ins); hist=[]; it=0; estado_cg="sin_iniciar"
+    while time.monotonic() < fase_cg_deadline-0.05:
+        rem=fase_cg_deadline-time.monotonic()
+        if rem<=0.10: break
+        model,pi,qs=_modelo_dual_restringido(ins,cat)
+        model.setRealParam("limits/time",rem); model.optimize(); estado_cg=str(model.getStatus())
         if model.getNSols()==0: break
         z=float(model.getObjVal()); piv=[float(model.getVal(p)) for p in pi]
         hist.append(z); it+=1
-        rem=deadline-time.monotonic()
-        if rem<=0.1: break
-        nuevo,rc,pstatus=_pricing_exact(ins,piv,cat,rem)
-        if nuevo is None or rc<=1e-7: break
-        model.freeTransform()
-        cat.append(nuevo); q=model.addVar(name=f"q_{len(cat)-1}",lb=0,obj=nuevo.u)
-        model.addCons(quicksum(nuevo.a[i]*pi[i] for i in range(ins.m))+q>=nuevo.c,name=f"patron_{len(cat)-1}")
-        qs.append(q)
-    rem=max(0,deadline-time.monotonic())
-    # El MIP entero final siempre se resuelve en formulación primal.
+        rem=fase_cg_deadline-time.monotonic()
+        if rem<=0.10: break
+        nuevo,score,pstatus=_pricing_exact(ins,piv,cat,rem,modo="dual")
+        if nuevo is None or score<=1e-7:
+            if pstatus == "optimal": estado_cg="optimal_pricing"
+            else: estado_cg=f"pricing_{pstatus}"
+            break
+        if nuevo.clave() in {d.clave() for d in cat}:
+            estado_cg="pricing_patron_repetido"; break
+        cat.append(nuevo)
+    rem=max(0.0,deadline-time.monotonic())
     mip,cons,xs=_modelo_primal(ins,cat,True,"cg_dual_mip")
     if rem>0.02: mip.setRealParam("limits/time",rem); mip.optimize()
-    obj,vals=_solucion(mip,xs); st=str(mip.getStatus())
+    obj,vals,fuente=_solucion_con_cero_factible(mip,xs,ins); st=str(mip.getStatus())
     if imprimir: _exportar(mip,obj,vals,"cg_dual")
-    return {"objetivo":obj,"restricciones":mip.getNConss(),"variables":mip.getNVars(),"estado":st,
+    return {"objetivo":obj,"fuente_objetivo":fuente,
+            "cota_dual":(hist[-1] if hist and estado_cg=="optimal_pricing" else None),
+            "restricciones":mip.getNConss(),"variables":mip.getNVars(),"estado":st,"estado_cg":estado_cg,
             "columnas":len(cat),"iteraciones":it,"zlp":hist,"tiempo":time.monotonic()-start,"catalogo":cat}
 
 
 def _exportar(model,obj,vals,prefijo):
     out=Path("resultados"); out.mkdir(exist_ok=True)
     model.writeProblem(str(out/f"{prefijo}.cip"))
-    (out/f"{prefijo}_solucion.json").write_text(json.dumps({"objetivo":obj,"variables":vals},indent=2),encoding="utf-8")
+    (out/f"{prefijo}_solucion.json").write_text(json.dumps({"objetivo":obj,"variables":vals,
+        "cota_dual":_cota_dual_segura(model),"estado":str(model.getStatus())},indent=2),encoding="utf-8")
 
 
 def resolver_GC(path_instancia, segundos, variante="primal", imprimir_archivo=False):
@@ -319,40 +367,75 @@ def resolver_GC_pricing(modelo, valores_duales):
 
 
 class PanelesPricer(Pricer):
-    """Pricer nativo: agrega columnas al maestro primal durante el solve de SCIP."""
+    """Pricer SCIP. Las restricciones se transforman en pricerinit, como exige SCIP."""
     def __init__(self, ins, catalogo, xvars, cons_rec, deadline):
-        self.ins=ins; self.catalogo=catalogo; self.xvars=xvars; self.cons_rec=cons_rec; self.iteraciones=0; self.deadline=deadline
+        self.ins=ins; self.catalogo=catalogo; self.xvars=xvars
+        self.cons_rec=list(cons_rec); self.iteraciones=0; self.deadline=deadline
+        self.terminado_exactamente=False; self.estado_pricing="sin_iniciar"
+
+    def pricerinit(self):
+        self.cons_rec=[self.model.getTransformedCons(c) for c in self.cons_rec]
 
     def pricerredcost(self):
         model=self.model
-        pi=_duales_recursos(model, self.cons_rec)
         rem=self.deadline-time.monotonic()
-        if rem<=0.05: return {"result":SCIP_RESULT.DIDNOTFIND}
-        nuevo,rc,_=_pricing_exact(self.ins,pi,self.catalogo, rem)
-        if nuevo is None or rc<=1e-7: return {"result":SCIP_RESULT.DIDNOTFIND}
-        x=model.addVar(name=f"x_native_{len(self.catalogo)}",vtype="I",lb=0,ub=nuevo.u,obj=nuevo.c,pricedVar=True)
-        for i,con in enumerate(self.cons_rec): model.addCoefLinear(con,x,nuevo.a[i])
-        self.catalogo.append(nuevo); self.xvars.append(x); self.iteraciones+=1
-        return {"result":SCIP_RESULT.SUCCESS}
+        if rem<=0.05:
+            self.estado_pricing="timelimit"
+            return {"result":SCIP_RESULT.DIDNOTRUN}
+        pi=_duales_recursos(model,self.cons_rec)
+        nuevo,rc,pstatus=_pricing_exact(self.ins,pi,self.catalogo,rem,modo="primal")
+        self.estado_pricing=str(pstatus)
+        if nuevo is not None and rc>1e-7 and nuevo.clave() not in {d.clave() for d in self.catalogo}:
+            x=model.addVar(name=f"x_native_{len(self.catalogo)}",vtype="C",lb=0,ub=nuevo.u,
+                           obj=nuevo.c,pricedVar=True)
+            for i,con in enumerate(self.cons_rec): model.addConsCoeff(con,x,nuevo.a[i])
+            self.catalogo.append(nuevo); self.xvars.append(x); self.iteraciones+=1
+            return {"result":SCIP_RESULT.SUCCESS}
+        # SUCCESS significa que el pricing exacto terminó y no quedan columnas
+        # con costo reducido positivo. Si agotó el tiempo, se informa DIDNOTRUN.
+        if pstatus in ("optimal", "infeasible"):
+            self.terminado_exactamente=True
+            return {"result":SCIP_RESULT.SUCCESS}
+        return {"result":SCIP_RESULT.DIDNOTRUN}
 
     def pricerfarkas(self):
-        # Pricing de factibilidad: el maestro parte de un catálogo factible en recursos
-        # (variables en cero), por lo que no se requiere columna Farkas en este problema.
-        return {"result":SCIP_RESULT.DIDNOTFIND}
+        # x=0 satisface las restricciones de recursos (b_i >= 0), por lo que
+        # el maestro inicial es factible y no debería requerir Farkas pricing.
+        return {"result":SCIP_RESULT.DIDNOTRUN}
 
 
 def resolver_nativo(path_instancia, segundos, imprimir_archivo=False):
-    """Branch-and-price: el maestro es entero y el Pricer agrega variables durante SCIP."""
-    _require_scip(); ins=leer_instancia(path_instancia); start=time.monotonic(); cat=catalogo_inicial_from_instance(ins)
-    model,cons,xs=_modelo_primal(ins,cat,True,"cg_nativo_branch_price")
-    pr=PanelesPricer(ins,cat,xs,cons,start+float(segundos))
-    # La API de PySCIPOpt no expone `freq` en includePricer en varias versiones.
-    model.includePricer(pr, "paneles_pricer", "Pricing exacto de paneles", priority=1, delay=False)
-    model.setRealParam("limits/time",float(segundos)); model.optimize()
-    obj,vals=_solucion(model,xs)
-    if imprimir_archivo: _exportar(model,obj,vals,"cg_nativo")
-    return {"objetivo":obj,"restricciones":model.getNConss(),"variables":model.getNVars(),"estado":str(model.getStatus()),
-            "columnas":len(cat),"iteraciones":pr.iteraciones,"tiempo":time.monotonic()-start}
+    """Pricer nativo SCIP para el LP; luego resuelve el MIP sobre las columnas generadas.
+
+    Se evita branch-and-price porque requeriría implementar también Farkas pricing
+    y pricing en cada nodo. La etapa nativa compara el pricer SCIP en la relajación,
+    que parte factible, y conserva el MIP final restringido a las columnas generadas.
+    """
+    _require_scip(); ins=leer_instancia(path_instancia); start=time.monotonic()
+    deadline=start+float(segundos); lp_deadline=start+0.70*float(segundos)
+    cat=catalogo_inicial_from_instance(ins)
+    lp,cons,xs=_modelo_primal(ins,cat,False,"cg_nativo_lp")
+    lp.setPresolve(SCIP_PARAMSETTING.OFF)
+    pr=PanelesPricer(ins,cat,xs,cons,lp_deadline)
+    lp.includePricer(pr,"paneles_pricer","Pricing exacto de paneles",priority=1,delay=False)
+    lp_rem=max(0.02,lp_deadline-time.monotonic())
+    lp.setRealParam("limits/time",lp_rem); lp.optimize()
+    lp_status=str(lp.getStatus())
+    lp_obj=float(lp.getObjVal()) if lp.getNSols()>0 else None
+    rem=max(0.0,deadline-time.monotonic())
+    mip,mc,mx=_modelo_primal(ins,cat,True,"cg_nativo_mip")
+    if rem>0.02:
+        mip.setRealParam("limits/time",rem); mip.optimize()
+    obj,vals,fuente=_solucion_con_cero_factible(mip,mx,ins)
+    if imprimir_archivo: _exportar(mip,obj,vals,"cg_nativo")
+    # El LP completo proporciona una cota superior válida para el IP solo si
+    # el pricer probó que no quedan costos reducidos positivos.
+    cota=lp_obj if lp_status=="optimal" and pr.terminado_exactamente else None
+    return {"objetivo":obj,"fuente_objetivo":fuente,"cota_dual":cota,
+            "restricciones":mip.getNConss(),"variables":mip.getNVars(),"estado":str(mip.getStatus()),
+            "estado_cg":f"lp_{lp_status}_pricing_{pr.estado_pricing}","columnas":len(cat),
+            "iteraciones":pr.iteraciones,"zlp":[lp_obj] if lp_obj is not None else [],
+            "tiempo":time.monotonic()-start}
 
 
 def generar_todos_los_patrones(ins: Instancia, max_patrones=1_000_000, deadline=None):
@@ -372,23 +455,40 @@ def generar_todos_los_patrones(ins: Instancia, max_patrones=1_000_000, deadline=
 
 
 def resolver_sin_gc(path_instancia, segundos, max_patrones=1_000_000, imprimir_archivo=False):
+    """Resuelve el maestro completo si alcanza a enumerar todos los patrones.
+
+    Si vence el tiempo o el tope durante la enumeración, conserva los patrones
+    ya generados y usa el tiempo restante para buscar un incumbente factible.
+    En ese caso el objetivo es una solución factible del problema original,
+    pero no se informa cota dual porque el catálogo quedó incompleto.
+    """
     ins=leer_instancia(path_instancia); start=time.monotonic(); deadline=start+float(segundos)
+    enum_deadline=start+0.70*float(segundos)
+    patterns=[]; enum_estado="completa"; enum_error=None
     try:
-        patterns=list(generar_todos_los_patrones(ins,max_patrones,deadline))
+        for d in generar_todos_los_patrones(ins,max_patrones,enum_deadline):
+            patterns.append(d)
     except TimeoutError as e:
-        return {"objetivo":None,"restricciones":0,"variables":0,"estado":"timelimit_enumeracion","columnas":0,"tiempo":time.monotonic()-start,"error":str(e)}
+        enum_estado="timelimit_enumeracion"; enum_error=str(e)
     except RuntimeError as e:
-        # Superar el límite de patrones no debe abortar una corrida comparativa.
-        return {"objetivo":None,"restricciones":0,"variables":0,"estado":"limite_patrones","columnas":0,"tiempo":time.monotonic()-start,"error":str(e)}
-    # Incorporar también los originales válidos: pueden tener a negativos y alpha específico.
-    patterns.extend(d for d in ins.disenos if d.cumple_tradeoff(ins.gamma))
+        enum_estado="limite_patrones"; enum_error=str(e)
+    # Los originales válidos también forman parte del universo; evitar duplicados.
+    seen={d.clave() for d in patterns}
+    for d in ins.disenos:
+        if d.cumple_tradeoff(ins.gamma) and d.clave() not in seen:
+            patterns.append(d); seen.add(d.clave())
+    rem=max(0.0,deadline-time.monotonic())
     model,cons,xs=_modelo_primal(ins,patterns,True,"sin_gc")
-    rem=max(0,float(segundos)-(time.monotonic()-start))
-    if rem>0.02: model.setRealParam("limits/time",rem); model.optimize()
-    obj,vals=_solucion(model,xs)
+    if rem>0.02:
+        model.setRealParam("limits/time",rem); model.optimize()
+    obj,vals,fuente=_solucion_con_cero_factible(model,xs,ins); model_status=str(model.getStatus())
+    complete=(enum_estado=="completa")
     if imprimir_archivo: _exportar(model,obj,vals,"sin_gc")
-    return {"objetivo":obj,"restricciones":model.getNConss(),"variables":model.getNVars(),"estado":str(model.getStatus()),
-            "columnas":len(patterns),"tiempo":time.monotonic()-start,"cota_dual":float(model.getDualbound()) if model.getNSols()>=0 else None}
+    final_status=model_status if complete else f"{enum_estado}_parcial_{model_status}"
+    return {"objetivo":obj,"fuente_objetivo":fuente,"cota_dual":_cota_dual_segura(model) if complete else None,
+            "restricciones":model.getNConss(),"variables":model.getNVars(),"estado":final_status,
+            "estado_enumeracion":enum_estado,"columnas":len(patterns),"tiempo":time.monotonic()-start,
+            "error":enum_error}
 
 
 def comparar(instancias: list[str], segundos: float, imprimir_archivo=True, max_patrones=1_000_000, csv_salida="resultados/comparacion.csv"):
@@ -401,16 +501,22 @@ def comparar(instancias: list[str], segundos: float, imprimir_archivo=True, max_
                           ("cg_dual",lambda:_resolver_dual(ins,segundos,imprimir_archivo)),
                           ("cg_nativo",lambda:resolver_nativo(path,segundos,imprimir_archivo))]:
             try: metodos[nombre]=fn()
-            except Exception as e: metodos[nombre]={"error":str(e)}
+            except Exception as e:
+                metodos[nombre]={"objetivo":None,"fuente_objetivo":"sin_incumbente","cota_dual":None,"restricciones":None,
+                    "variables":None,"columnas":None,"iteraciones":None,"tiempo":None,
+                    "estado":"error","error":str(e)}
         base["metodos"]=metodos; filas.append(base)
     Path(csv_salida).parent.mkdir(parents=True,exist_ok=True)
-    cols=["instancia","m","metodo","objetivo","cota_dual","restricciones","variables","columnas","iteraciones","tiempo","estado","error"]
+    cols=["instancia","m","metodo","objetivo","fuente_objetivo","cota_dual","zlp_final","restricciones","variables","columnas","iteraciones","tiempo","estado","estado_cg","error"]
     with open(csv_salida,"w",newline="",encoding="utf-8") as f:
         # Las métricas internas adicionales (catálogo, trayectoria ZLP, etc.)
         # no forman parte de la tabla CSV.
         wr=csv.DictWriter(f,fieldnames=cols,extrasaction="ignore"); wr.writeheader()
         for row in filas:
-            for metodo,res in row["metodos"].items(): wr.writerow({"instancia":row["instancia"],"m":row["m"],"metodo":metodo,**res})
+            for metodo,res in row["metodos"].items():
+                zhist=res.get("zlp") or []
+                wr.writerow({"instancia":row["instancia"],"m":row["m"],"metodo":metodo,
+                    "zlp_final":(zhist[-1] if zhist else None),**res})
     return filas
 
 
