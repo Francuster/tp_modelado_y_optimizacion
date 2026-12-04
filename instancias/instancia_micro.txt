@@ -1,0 +1,39 @@
+# Instancia generada (N=4, M=2, restrictiva=False, tradeoff=True)
+N 4
+M 2
+BETA 1.16
+
+# Recursos disponibles (b_i)
+B 1 76
+B 2 106
+
+# Datos por diseño (Beneficio c_j, Potencia w_j, Cota u_j)
+DISENO 1 87 5 48
+DISENO 2 38 3 42
+DISENO 3 17 1 27
+DISENO 4 78 4 36
+
+# Requerimiento de recursos (a_ij por recurso i y diseño j)
+A 1 1 3
+A 1 2 11
+A 1 3 18
+A 1 4 15
+A 2 1 10
+A 2 2 25
+A 2 3 23
+A 2 4 7
+
+# Parametros de trade-off tecnologico fijos
+GAMMA 0.00186219739292365
+ALPHA 1 1 1.0629497514650001
+ALPHA 1 2 1.1557056213471513
+ALPHA 1 3 1.425651729013618
+ALPHA 1 4 1.000472689315683
+ALPHA 2 1 0.8513787820033831
+ALPHA 2 2 1.0259135659457659
+ALPHA 2 3 0.7548333550970625
+ALPHA 2 4 0.9998720058412076
+K 1 1.733755595617165
+K 2 0.6416601796554711
+K 3 0.24440128121492613
+K 4 1.5208216830464416
