@@ -41,7 +41,9 @@ sujeto a     sum(i en I) alpha_promedio_i a_i + gamma w >= k_promedio c
 
 `pi_i` son los duales no negativos de recursos. El subproblema excluye patrones
 ya agregados con restricciones disyuntivas y devuelve un panel sólo si su costo
-reducido es positivo.
+reducido es positivo. Usa una tolerancia numérica estricta; si el patrón
+redondeado no satisface el trade-off o tiene costo reducido no positivo, lo
+excluye y vuelve a resolver el pricing en vez de incorporarlo.
 
 **Maestro dual restringido:**
 

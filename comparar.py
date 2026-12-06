@@ -256,7 +256,7 @@ def main():
     parser.add_argument(
         "--segundos",
         type=float,
-        default=10,
+        default=60,
         help="Límite por método e instancia, en segundos (por defecto: 60).",
     )
     parser.add_argument("--salida", default="resultados")

@@ -2,6 +2,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from paneles import (
     Maestro,
@@ -148,6 +149,28 @@ class PanelesTests(unittest.TestCase):
         )
         self.assertIsNone(resolver_GC_pricing(maestro, [0, 0]))
         self.assertFalse(maestro.pricing_cerrado)
+
+    def test_pricing_descarta_y_reoptimiza_un_patron_no_valido(self):
+        instancia = leer_instancia(str(self.ruta))
+        maestro = Maestro(instancia, [1], "dual")
+        validados = []
+
+        def rechazar_primero(_instancia, diseno):
+            validados.append(diseno)
+            return len(validados) > 1
+
+        with patch(
+            "paneles._diseno_tecnologicamente_valido",
+            side_effect=rechazar_primero,
+        ):
+            candidato = resolver_GC_pricing(maestro, [0, 0])
+
+        self.assertIsNotNone(candidato)
+        self.assertEqual(len(validados), 2)
+        self.assertNotEqual(
+            (validados[0].recursos, validados[0].beneficio, validados[0].potencia),
+            (validados[1].recursos, validados[1].beneficio, validados[1].potencia),
+        )
 
     def test_ip_final_devuelve_variables_enteras(self):
         instancia = leer_instancia(str(self.ruta))

@@ -397,6 +397,28 @@ def _firma_diseno(diseno: Diseno):
     return diseno.recursos, diseno.beneficio, diseno.potencia
 
 
+def _agregar_no_good_pricing(
+    modelo,
+    variables,
+    valores,
+    limites_inferiores,
+    limites_superiores,
+    nombre,
+):
+    disyuncion = []
+    for variable, valor, inferior, superior in zip(
+        variables, valores, limites_inferiores, limites_superiores
+    ):
+        if valor > inferior:
+            disyuncion.append(variable <= valor - 1)
+        if valor < superior:
+            disyuncion.append(variable >= valor + 1)
+    if disyuncion:
+        modelo.addConsDisjunction(disyuncion, name=nombre)
+    else:
+        modelo.addCons(quicksum([]) <= -1, name=nombre)
+
+
 def _resolver_subproblema_pricing(
     instancia: Instancia,
     valores_duales: Sequence[float],
@@ -407,10 +429,12 @@ def _resolver_subproblema_pricing(
     """Optimiza un panel nuevo en un MIP acotado, independiente del catálogo."""
     if len(valores_duales) != instancia.m:
         raise ValueError("Se requiere un valor dual por cada recurso")
+    plazo = deadline if deadline is not None else time.monotonic() + 5.0
 
     modelo = Model("pricing_paneles")
     modelo.hideOutput()
     modelo.setMaximize()
+    modelo.setParam("numerics/feastol", 1e-9)
     consumos = [
         modelo.addVar(
             name=f"a_{i + 1}",
@@ -438,6 +462,7 @@ def _resolver_subproblema_pricing(
             for i in range(instancia.m)
         )
         + instancia.gamma * potencia
+        + TOLERANCIA
         >= instancia.k_promedio * beneficio,
         name="tradeoff_tecnologico",
     )
@@ -457,54 +482,71 @@ def _resolver_subproblema_pricing(
         MAX_POTENCIA_W,
     ]
     for numero, patron in enumerate(patrones_existentes):
-        if deadline is not None and time.monotonic() >= (
-            deadline - RESERVA_TIEMPO_SEGUNDOS
-        ):
+        if time.monotonic() >= plazo - RESERVA_TIEMPO_SEGUNDOS:
             return None, False
         valores = list(patron.recursos) + [patron.beneficio, patron.potencia]
-        disyuncion = []
-        for variable, valor, inferior, superior in zip(
-            variables, valores, limites_inferiores, limites_superiores
+        _agregar_no_good_pricing(
+            modelo,
+            variables,
+            valores,
+            limites_inferiores,
+            limites_superiores,
+            f"excluir_panel_{numero}",
+        )
+
+    numero_rechazados = 0
+    while True:
+        presupuesto = plazo - time.monotonic()
+        if presupuesto <= TIEMPO_MINIMO_SOLVER:
+            return None, False
+        modelo.setParam(
+            "limits/time",
+            max(
+                TIEMPO_MINIMO_SOLVER,
+                presupuesto - RESERVA_TIEMPO_SEGUNDOS,
+            ),
+        )
+        modelo.optimize()
+        estado = str(modelo.getStatus()).lower()
+        if modelo.getNSols() == 0:
+            return None, estado in {"optimal", "infeasible"}
+        if modelo.getObjVal() <= TOLERANCIA:
+            return None, estado == "optimal"
+
+        recursos = tuple(round(modelo.getVal(variable)) for variable in consumos)
+        diseno = Diseno(
+            indice=nuevo_indice,
+            beneficio=round(modelo.getVal(beneficio)),
+            potencia=round(modelo.getVal(potencia)),
+            cota=instancia.cota_produccion_generada,
+            recursos=recursos,
+            alpha=instancia.alpha_promedio,
+            k=instancia.k_promedio,
+        )
+        costo_reducido = diseno.beneficio - sum(
+            valores_duales[i] * diseno.recursos[i]
+            for i in range(instancia.m)
+        )
+        if (
+            _diseno_tecnologicamente_valido(instancia, diseno)
+            and costo_reducido > TOLERANCIA
         ):
-            if valor > inferior:
-                disyuncion.append(variable <= valor - 1)
-            if valor < superior:
-                disyuncion.append(variable >= valor + 1)
-        if disyuncion:
-            modelo.addConsDisjunction(
-                disyuncion,
-                name=f"excluir_panel_{numero}",
-            )
-        else:
-            modelo.addCons(quicksum([]) <= -1, name=f"sin_alternativas_{numero}")
+            return diseno, False
 
-    presupuesto = 5.0 if deadline is None else deadline - time.monotonic()
-    if presupuesto <= TIEMPO_MINIMO_SOLVER:
-        return None, False
-    modelo.setParam(
-        "limits/time",
-        max(TIEMPO_MINIMO_SOLVER, presupuesto - RESERVA_TIEMPO_SEGUNDOS),
-    )
-    modelo.optimize()
-    estado = str(modelo.getStatus()).lower()
-    if modelo.getNSols() == 0:
-        return None, estado in {"optimal", "infeasible"}
-    if modelo.getObjVal() <= TOLERANCIA:
-        return None, estado == "optimal"
-
-    recursos = tuple(round(modelo.getVal(variable)) for variable in consumos)
-    diseno = Diseno(
-        indice=nuevo_indice,
-        beneficio=round(modelo.getVal(beneficio)),
-        potencia=round(modelo.getVal(potencia)),
-        cota=instancia.cota_produccion_generada,
-        recursos=recursos,
-        alpha=instancia.alpha_promedio,
-        k=instancia.k_promedio,
-    )
-    if not _diseno_tecnologicamente_valido(instancia, diseno):
-        raise RuntimeError("SCIP devolvió un panel que viola el trade-off tecnológico")
-    return diseno, False
+        modelo.freeTransform()
+        valores = list(diseno.recursos) + [
+            diseno.beneficio,
+            diseno.potencia,
+        ]
+        _agregar_no_good_pricing(
+            modelo,
+            variables,
+            valores,
+            limites_inferiores,
+            limites_superiores,
+            f"excluir_panel_redondeado_{numero_rechazados}",
+        )
+        numero_rechazados += 1
 
 
 def resolver_GC_pricing(modelo: Maestro, valores_duales: Sequence[float]):
