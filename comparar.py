@@ -9,9 +9,9 @@ from paneles import comparar_instancias
 METODOS = ("sin_gc", "cg_primal", "cg_dual", "cg_nativo")
 DIRECTORIO_PROYECTO = Path(__file__).resolve().parent
 INSTANCIAS_DEFAULT = (
-    DIRECTORIO_PROYECTO / "instancias" / "instancia_chica.txt",
-    DIRECTORIO_PROYECTO / "instancias" / "instancia_pesada.txt",
-    DIRECTORIO_PROYECTO / "instancias" / "instancia_sin_solucion.txt",
+    DIRECTORIO_PROYECTO / "instancias" / "instancia_intermedia_a.txt",
+    DIRECTORIO_PROYECTO / "instancias" / "instancia_intermedia_b.txt",
+    DIRECTORIO_PROYECTO / "instancias" / "instancia_reducida_exacta.txt",
 )
 
 
@@ -95,7 +95,7 @@ def escribir_informe(filas, destino: Path, segundos: float) -> None:
         lineas.extend(
             [
                 "",
-                "| Variante | Iteraciones | Estado IP | Estado LP | Pricing cerrado |",
+                "| Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |",
                 "|---|---:|---|---|---|",
             ]
         )
@@ -198,12 +198,11 @@ def escribir_informe(filas, destino: Path, segundos: float) -> None:
             "diferencia de trazas puede deberse a degeneración y a distintos "
             "caminos del solver.",
             "",
-            "El pricer nativo delega el ciclo de pricing en SCIP y puede agregar "
-            "un número distinto de columnas por el orden de llamadas. Su "
-            "integración es más compacta conceptualmente, pero menos transparente "
-            "para registrar iteraciones y precios. En estas instancias se "
-            "priorizó usar el catálogo acumulado para obtener una solución "
-            "entera final dentro del presupuesto.",
+            "El pricer nativo integra generación de columnas en el MIP de SCIP: "
+            "el solver puede solicitar columnas mientras resuelve relajaciones "
+            "en los nodos de branching. Si esta fase no cierra dentro del "
+            "presupuesto asignado, se resuelve un IP sobre las columnas reunidas "
+            "para mejorar el incumbente, sin certificar el universo completo.",
             "",
             "Los tiempos observados en las instancias pequeñas son del orden de "
             "milisegundos y no permiten afirmar una ventaja de rendimiento "
@@ -222,17 +221,18 @@ def escribir_informe(filas, destino: Path, segundos: float) -> None:
             "completó la enumeración; de lo contrario se informa como no "
             "disponible para el universo completo.",
             "",
-            "La generación manual agrega el mayor costo reducido positivo; "
-            "la variante nativa utiliza `includePricer`. En todos los casos, "
-            "el IP final se resuelve con el catálogo acumulado y el tiempo "
-            "remanente.",
+            "La generación manual agrega el mayor costo reducido positivo y "
+            "resuelve después un IP sobre el catálogo reunido. La variante "
+            "nativa usa `includePricer` sobre un maestro MIP para generar "
+            "columnas durante el branch-and-bound y, si queda tiempo, resuelve "
+            "un IP sobre el catálogo acumulado como consolidación.",
             "",
-            "El estado `optimal` del IP de una variante CG certifica el óptimo "
-            "del catálogo generado, no necesariamente el entero del universo "
-            "completo. `pricing_cerrado=True` certifica cierre de la relajación "
-            "lineal completa para el dominio finito de patrones definido, pero "
-            "no elimina "
-            "esa diferencia entre el óptimo LP y el óptimo entero. En sin GC, "
+            "En CG manual, el estado `optimal` del IP certifica el óptimo del "
+            "catálogo generado, no necesariamente el entero del universo "
+            "completo; `pricing_cerrado=True` certifica el cierre de su "
+            "relajación lineal. En CG nativo, `pricing_cerrado=True` sólo se "
+            "marca cuando SCIP termina optimalmente el branch-and-price; el IP "
+            "de consolidación no amplía esa certificación. En sin GC, "
             "sólo `optimal` certifica el entero completo; con `timelimit`, se "
             "reportan incumbente y cota dual por separado.",
             "",

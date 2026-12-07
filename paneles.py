@@ -450,18 +450,12 @@ def _resolver_subproblema_pricing(
         lb=MIN_BENEFICIO_C,
         ub=MAX_BENEFICIO_C,
     )
-    potencia = modelo.addVar(
-        name="w",
-        vtype="I",
-        lb=MIN_POTENCIA_W,
-        ub=MAX_POTENCIA_W,
-    )
     modelo.addCons(
         quicksum(
             instancia.alpha_promedio[i] * consumos[i]
             for i in range(instancia.m)
         )
-        + instancia.gamma * potencia
+        + instancia.gamma * MAX_POTENCIA_W
         + TOLERANCIA
         >= instancia.k_promedio * beneficio,
         name="tradeoff_tecnologico",
@@ -472,19 +466,19 @@ def _resolver_subproblema_pricing(
         "maximize",
     )
 
-    variables = consumos + [beneficio, potencia]
+    variables = consumos + [beneficio]
     limites_inferiores = [0] * instancia.m + [
         MIN_BENEFICIO_C,
-        MIN_POTENCIA_W,
     ]
     limites_superiores = list(instancia.limite_recursos) + [
         MAX_BENEFICIO_C,
-        MAX_POTENCIA_W,
     ]
     for numero, patron in enumerate(patrones_existentes):
         if time.monotonic() >= plazo - RESERVA_TIEMPO_SEGUNDOS:
             return None, False
-        valores = list(patron.recursos) + [patron.beneficio, patron.potencia]
+        if patron.cota < instancia.cota_produccion_generada:
+            continue
+        valores = list(patron.recursos) + [patron.beneficio]
         _agregar_no_good_pricing(
             modelo,
             variables,
@@ -517,7 +511,7 @@ def _resolver_subproblema_pricing(
         diseno = Diseno(
             indice=nuevo_indice,
             beneficio=round(modelo.getVal(beneficio)),
-            potencia=round(modelo.getVal(potencia)),
+            potencia=MAX_POTENCIA_W,
             cota=instancia.cota_produccion_generada,
             recursos=recursos,
             alpha=instancia.alpha_promedio,
@@ -534,10 +528,7 @@ def _resolver_subproblema_pricing(
             return diseno, False
 
         modelo.freeTransform()
-        valores = list(diseno.recursos) + [
-            diseno.beneficio,
-            diseno.potencia,
-        ]
+        valores = list(diseno.recursos) + [diseno.beneficio]
         _agregar_no_good_pricing(
             modelo,
             variables,
@@ -819,11 +810,12 @@ class PricerPaneles(Pricer):
         self.deadline = deadline
         self.disenos = {d.indice: d for d in disenos_iniciales}
         self.incorporados = set(self.disenos)
-        self.columnas = {}
         self.iteraciones = 0
-        self.pricing_cerrado = False
+        self.pricing_interrumpido = False
 
     def _agregar_mejor(self, duales) -> bool:
+        if self.pricing_interrumpido:
+            return False
         indice = max(
             max(self.disenos, default=self.instancia.n),
             self.instancia.n,
@@ -836,12 +828,14 @@ class PricerPaneles(Pricer):
             indice,
         )
         if nuevo is None:
-            self.pricing_cerrado = cerrado
+            if not cerrado:
+                self.pricing_interrumpido = True
+                self.model.interruptSolve()
             return False
 
         variable = self.model.addVar(
             name=f"x_{nuevo.indice}",
-            vtype="C",
+            vtype="I",
             lb=0,
             ub=nuevo.cota,
             obj=nuevo.beneficio,
@@ -851,7 +845,6 @@ class PricerPaneles(Pricer):
             self.model.addConsCoeff(restriccion, variable, nuevo.recursos[i])
         self.disenos[nuevo.indice] = nuevo
         self.incorporados.add(nuevo.indice)
-        self.columnas[nuevo.indice] = variable
         self.iteraciones += 1
         return True
 
@@ -861,15 +854,35 @@ class PricerPaneles(Pricer):
             for restriccion in self.restricciones
         ]
         self._agregar_mejor(duales)
-        return {"result": SCIP_RESULT.SUCCESS}
+        return {
+            "result": (
+                SCIP_RESULT.SUCCESS
+            )
+        }
 
     def pricerfarkas(self):
-        duales = [
-            max(0.0, -self.model.getDualfarkasLinear(restriccion))
-            for restriccion in self.restricciones
-        ]
-        self._agregar_mejor(duales)
+        # Con consumos no negativos y cotas de capacidad superiores, agregar
+        # columnas no puede restaurar la factibilidad de un nodo infactible.
         return {"result": SCIP_RESULT.SUCCESS}
+
+
+def _diseno_semilla(instancia: Instancia) -> Optional[Diseno]:
+    """Construye un panel factible de baja exigencia para sembrar el MIP."""
+    diseno = Diseno(
+        indice=instancia.n + 1,
+        beneficio=MIN_BENEFICIO_C,
+        potencia=MAX_POTENCIA_W,
+        cota=instancia.cota_produccion_generada,
+        recursos=instancia.limite_recursos,
+        alpha=instancia.alpha_promedio,
+        k=instancia.k_promedio,
+    )
+    if (
+        diseno.cota < 1
+        or not _diseno_tecnologicamente_valido(instancia, diseno)
+    ):
+        return None
+    return diseno
 
 
 def _resolver_gc_nativo_detallado(
@@ -885,6 +898,18 @@ def _resolver_gc_nativo_detallado(
     catalogo_base = catalogo_inicial(path_instancia)
     disenos_originales = {d.indice: d for d in instancia.disenos_validos}
     disenos_base = [disenos_originales[indice] for indice in catalogo_base]
+    semilla = _diseno_semilla(instancia)
+    if semilla is not None and all(
+        (d.recursos, d.beneficio, d.potencia, d.cota)
+        != (
+            semilla.recursos,
+            semilla.beneficio,
+            semilla.potencia,
+            semilla.cota,
+        )
+        for d in disenos_base
+    ):
+        disenos_base.append(semilla)
     modelo = Model("paneles_cg_nativo")
     modelo.hideOutput()
     modelo.setMaximize()
@@ -905,16 +930,16 @@ def _resolver_gc_nativo_detallado(
         indice = diseno.indice
         variable = modelo.addVar(
             name=f"x_{indice}",
-            vtype="C",
+            vtype="I",
             lb=0,
             ub=diseno.cota,
             obj=diseno.beneficio,
         )
+        columnas[indice] = variable
         for i, restriccion in enumerate(restricciones):
             modelo.addConsCoeff(restriccion, variable, diseno.recursos[i])
-        columnas[indice] = variable
 
-    deadline = inicio + FRACCION_TIEMPO_GENERACION * segundos
+    deadline = inicio + segundos
     pricer = PricerPaneles(
         instancia, restricciones, disenos_base, deadline
     )
@@ -925,61 +950,98 @@ def _resolver_gc_nativo_detallado(
         priority=1_000_000,
         delay=False,
     )
-    tiempo_para_pricing = (
-        FRACCION_TIEMPO_GENERACION * segundos
-        - (time.monotonic() - inicio)
-        - RESERVA_TIEMPO_SEGUNDOS
-    )
-    resolvio_lp = tiempo_para_pricing > TIEMPO_MINIMO_SOLVER
-    if resolvio_lp:
-        modelo.setParam("limits/time", tiempo_para_pricing)
+    deadline_pricing = inicio + FRACCION_TIEMPO_GENERACION * segundos
+    tiempo_pricing = deadline_pricing - time.monotonic()
+    resolvio = tiempo_pricing > TIEMPO_MINIMO_SOLVER
+    if resolvio:
+        modelo.setParam("limits/time", tiempo_pricing)
+        if semilla is not None and semilla.indice in columnas:
+            solucion_semilla = modelo.createSol()
+            modelo.setSolVal(
+                solucion_semilla, columnas[semilla.indice], 1.0
+            )
+            if not modelo.addSol(solucion_semilla):
+                raise RuntimeError("SCIP rechazó la solución semilla factible")
         modelo.optimize()
-    tiempo_lp = time.monotonic() - inicio
-    catalogo_final = sorted(pricer.incorporados)
-    disenos_catalogo = list(pricer.disenos.values())
 
-    estado_lp = (
-        str(modelo.getStatus()).lower()
-        if resolvio_lp
-        else "timelimit"
+    estado = str(modelo.getStatus()).lower() if resolvio else "timelimit"
+    if pricer.pricing_interrumpido:
+        estado = "pricing_incomplete"
+    tiene_solucion = resolvio and modelo.getNSols() > 0
+    objetivo = modelo.getObjVal() if tiene_solucion else None
+    cota_dual = (
+        modelo.getDualbound() if estado == "optimal" else None
     )
-    restante = max(
-        0.0,
-        segundos - (time.monotonic() - inicio) - RESERVA_TIEMPO_SEGUNDOS,
-    )
-    if restante > TIEMPO_MINIMO_SOLVER:
+    if cota_dual is not None and (
+        not math.isfinite(cota_dual) or abs(cota_dual) >= 1e19
+    ):
+        cota_dual = None
+    tiempo_pricing_usado = time.monotonic() - inicio
+    restante = max(0.0, segundos - tiempo_pricing_usado)
+    mip = None
+    if estado != "optimal" and restante > TIEMPO_MINIMO_SOLVER:
         mip = _resolver_entero_detallado(
             instancia,
-            disenos_catalogo,
+            list(pricer.disenos.values()),
             restante,
             imprimir_archivo=imprimir_archivo,
             etiqueta=f"cg_nativo_{Path(path_instancia).stem}",
             carpeta_salida=carpeta_salida,
         )
-    else:
-        mip = {
-            "objetivo": None,
-            "estado": "timelimit",
-            "restricciones": instancia.m,
-            "variables": len(catalogo_final),
-            "cota_dual": None,
-            "tiempo": 0.0,
-            "tiempo_exportacion": 0.0,
-        }
+        if mip["objetivo"] is not None and (
+            objetivo is None or mip["objetivo"] > objetivo
+        ):
+            objetivo = mip["objetivo"]
+
+    tiempo = tiempo_pricing_usado + (
+        mip["tiempo"] if mip is not None else 0.0
+    )
+    inicio_exportacion = time.monotonic()
+    if imprimir_archivo and mip is None:
+        destino = carpeta_salida or Path("resultados")
+        destino.mkdir(parents=True, exist_ok=True)
+        prefijo = destino / f"cg_nativo_{Path(path_instancia).stem}"
+        modelo.writeProblem(str(prefijo.with_suffix(".cip")))
+        if tiene_solucion:
+            modelo.writeBestSol(str(prefijo.with_suffix(".sol")))
+    elif (
+        imprimir_archivo
+        and mip is not None
+        and mip["objetivo"] is None
+        and tiene_solucion
+    ):
+        destino = carpeta_salida or Path("resultados")
+        destino.mkdir(parents=True, exist_ok=True)
+        prefijo = destino / f"cg_nativo_{Path(path_instancia).stem}"
+        modelo.writeBestSol(str(prefijo.with_suffix(".sol")))
+
+    tiempo_exportacion = (
+        mip["tiempo_exportacion"] if mip is not None else 0.0
+    )
+    if imprimir_archivo and mip is None:
+        tiempo_exportacion = time.monotonic() - inicio_exportacion
     return {
-        **mip,
-        "catalogo": catalogo_final,
+        "objetivo": objetivo,
+        "estado": estado,
+        "restricciones": instancia.m,
+        "variables": mip["variables"] if mip is not None else len(pricer.disenos),
+        "cota_dual": cota_dual,
+        "tiempo": tiempo,
+        "tiempo_exportacion": tiempo_exportacion,
+        "catalogo": sorted(pricer.incorporados),
         "iteraciones": pricer.iteraciones,
         "traza_lp": [],
-        "estado_lp": estado_lp,
-        "pricing_cerrado": pricer.pricing_cerrado,
-        "tiempo_total": tiempo_lp + mip["tiempo"],
-        "tiempo_exportacion": mip["tiempo_exportacion"],
+        "estado_lp": "integrated_mip" if resolvio else "not_solved",
+        "pricing_cerrado": (
+            estado == "optimal"
+            and not pricer.pricing_interrumpido
+        ),
+        "tiempo_total": tiempo,
     }
 
 
 def resolver_GC_nativo(path_instancia, segundos, imprimir_archivo=False):
-    """Resuelve usando includePricer y retorna la tupla requerida por el TP."""
+    """Resuelve branch-and-price con includePricer y retorna la tupla del TP."""
     resultado = _resolver_gc_nativo_detallado(
         path_instancia, segundos, imprimir_archivo
     )

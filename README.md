@@ -45,6 +45,10 @@ reducido es positivo. Usa una tolerancia numérica estricta; si el patrón
 redondeado no satisface el trade-off o tiene costo reducido no positivo, lo
 excluye y vuelve a resolver el pricing en vez de incorporarlo.
 
+Como `w` no interviene en el maestro y `gamma >= 0`, la implementación fija
+`w = 5`: si un panel es viable con cualquier potencia permitida, también lo es
+con la máxima, y las potencias alternativas producirían columnas equivalentes.
+
 **Maestro dual restringido:**
 
 ```text
@@ -94,11 +98,21 @@ mientras quede tiempo:
 resolver el MIP primal con catálogo acumulado y tiempo remanente
 ```
 
-La variante nativa registra `PricerPaneles` con `includePricer`; SCIP solicita
-columnas durante la resolución LP. Luego se resuelve el IP del catálogo
-encontrado, bajo el tiempo global restante. `sin_gc` enumera el dominio completo
-de patrones; si no termina la enumeración dentro del límite, su cota dual no se
-presenta como válida para el espacio completo.
+La variante nativa registra `PricerPaneles` con `includePricer` en un maestro
+MIP. Tanto las columnas iniciales como las generadas son enteras. SCIP resuelve
+las relajaciones LP en los nodos de su árbol branch-and-bound e invoca el
+pricing con los duales del nodo; una columna nueva se incorpora al mismo MIP,
+no a un modelo previo a una segunda resolución entera. El branching estándar
+actúa sobre las variables de producción de los paneles ya generados; el pricing
+excluye esos patrones para no recrear una variable ramificada con otro nombre.
+Si el catálogo inicial está vacío, se agrega un panel semilla factible y se
+registra su producción como incumbente inicial. Hasta el 75 % del tiempo global
+se asigna al MIP integrado, incluido el pricing en sus nodos. Si SCIP no prueba
+optimalidad en esa fase, el tiempo restante se usa para resolver un IP sobre las
+columnas reunidas y mejorar el incumbente. Este IP final no certifica el óptimo
+del universo completo; el estado sigue indicando pricing incompleto. `sin_gc`
+enumera el dominio completo de patrones; si no termina la enumeración dentro
+del límite, su cota dual no se presenta como válida para el espacio completo.
 
 ## Ejecución y archivos
 
@@ -109,14 +123,15 @@ python comparar.py
 ```
 
 `generate_instance.py` conserva el generador original. Sin argumentos,
-`comparar.py` compara `instancias/instancia_chica.txt`,
-`instancias/instancia_pesada.txt` e
-`instancias/instancia_sin_solucion.txt`, con un límite predeterminado de 60
-segundos por método e instancia. También acepta rutas explícitas y permite
+`comparar.py` compara `instancias/instancia_intermedia_a.txt`,
+`instancias/instancia_intermedia_b.txt` e
+`instancias/instancia_reducida_exacta.txt`, con un límite predeterminado de 60
+segundos por método e instancia. Estas instancias reemplazan los archivos de
+ejemplo generados anteriormente. También acepta rutas explícitas y permite
 cambiar el límite:
 
 ```powershell
-python comparar.py instancias\instancia_chica.txt instancias\instancia_pesada.txt instancias\instancia_sin_solucion.txt --segundos 60
+python comparar.py instancias\instancia_intermedia_a.txt instancias\instancia_intermedia_b.txt instancias\instancia_reducida_exacta.txt --segundos 60
 ```
 
 La comparación ejecuta `sin_gc`, `cg_primal`, `cg_dual` y `cg_nativo` con el
@@ -135,4 +150,14 @@ para generar una planilla si se requiere.
 
 Las pruebas validan lectura y errores, cálculo de la cota de consumo,
 catálogo inicial, equivalencia de objetivos LP primal/dual, terminación del
-pricing, y resolución nativa en una instancia reducida.
+pricing y que la variante nativa agregue una columna en un nodo hijo del árbol,
+además de conservar un incumbente si el pricing se interrumpe.
+
+Los resultados versionados en `resultados/` son anteriores al IP de
+consolidación nativo. Regenerar la comparación con `python comparar.py` para
+obtener métricas actualizadas.
+
+
+````bash
+python comparar.py instancias\instancia_intermedia_a.txt instancias\instancia_intermedia_b.txt instancias\instancia_reducida_exacta.txt --segundos 60
+````

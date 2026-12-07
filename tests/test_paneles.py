@@ -6,10 +6,11 @@ from unittest.mock import patch
 
 from paneles import (
     Maestro,
+    PricerPaneles,
+    _resolver_gc_nativo_detallado,
     catalogo_inicial,
     leer_instancia,
     resolver_GC_entero,
-    resolver_GC_nativo,
     resolver_GC_pricing,
     resolver_GC_relajado,
     resolver_GC,
@@ -43,6 +44,18 @@ ALPHA 2 3 1
 K 1 0.1
 K 2 0.1
 K 3 0.1
+"""
+
+INSTANCIA_BRANCH = """\
+N 1
+M 1
+BETA 0
+B 1 3
+DISENO 1 39 1 5
+A 1 1 2
+GAMMA 0
+ALPHA 1 1 0.975
+K 1 0.05
 """
 
 
@@ -183,13 +196,50 @@ class PanelesTests(unittest.TestCase):
             all(abs(valor - round(valor)) < 1e-7 for valor in solucion.values())
         )
 
-    def test_pricer_nativo_resuelve_instancia_reducida(self):
-        objetivo, restricciones, variables = resolver_GC_nativo(
-            str(self.ruta), 5, False
-        )
-        self.assertIsNotNone(objetivo)
-        self.assertEqual(restricciones, 2)
-        self.assertGreaterEqual(variables, 1)
+    def test_pricer_nativo_agrega_columnas_durante_branching(self):
+        self.ruta.write_text(INSTANCIA_BRANCH, encoding="utf-8")
+        profundidades = []
+        pricerredcost_original = PricerPaneles.pricerredcost
+
+        def registrar_profundidad(pricer):
+            nodo = pricer.model.getCurrentNode()
+            if nodo is not None:
+                profundidades.append(nodo.getDepth())
+            return pricerredcost_original(pricer)
+
+        with patch.object(
+            PricerPaneles, "pricerredcost", registrar_profundidad
+        ), patch(
+            "paneles._resolver_entero_detallado",
+            side_effect=AssertionError(
+                "el resolvedor nativo no debe lanzar un MIP separado"
+            ),
+        ):
+            resultado = _resolver_gc_nativo_detallado(
+                str(self.ruta), 5, False
+            )
+
+        self.assertEqual(resultado["estado"], "optimal")
+        self.assertEqual(resultado["objetivo"], 39)
+        self.assertEqual(resultado["restricciones"], 1)
+        self.assertGreater(resultado["variables"], 1)
+        self.assertTrue(resultado["pricing_cerrado"])
+        self.assertGreater(max(profundidades, default=0), 0)
+
+    def test_pricer_nativo_devuelve_incumbente_si_corta_el_pricing(self):
+        self.ruta.write_text(INSTANCIA_BRANCH, encoding="utf-8")
+        with patch(
+            "paneles._resolver_subproblema_pricing",
+            return_value=(None, False),
+        ):
+            resultado = _resolver_gc_nativo_detallado(
+                str(self.ruta), 5, False
+            )
+
+        self.assertIsNotNone(resultado["objetivo"])
+        self.assertGreater(resultado["objetivo"], 0)
+        self.assertFalse(resultado["pricing_cerrado"])
+        self.assertNotEqual(resultado["estado"], "optimal")
 
     def test_presupuesto_agotado_no_inicia_una_resolucion_mip(self):
         objetivo, restricciones, variables = resolver_GC(
