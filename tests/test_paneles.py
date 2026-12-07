@@ -7,6 +7,7 @@ from unittest.mock import patch
 from paneles import (
     Maestro,
     PricerPaneles,
+    _resolver_gc_detallado,
     _resolver_gc_nativo_detallado,
     catalogo_inicial,
     leer_instancia,
@@ -130,6 +131,26 @@ class PanelesTests(unittest.TestCase):
             resultado_primal["objetivo_lp"],
             resultado_dual["objetivo_lp"],
             places=6,
+        )
+
+    def test_primal_evitar_repetir_zlp_por_duales_degenerados(self):
+        ruta = (
+            Path(__file__).resolve().parents[1]
+            / "instancias"
+            / "instancia_reducida_exacta.txt"
+        )
+        resultado = _resolver_gc_detallado(
+            str(ruta),
+            10,
+            "primal",
+        )
+        traza = resultado["traza_lp"]
+
+        self.assertEqual(resultado["estado"], "optimal")
+        self.assertEqual(resultado["objetivo"], 164)
+        self.assertTrue(resultado["pricing_cerrado"])
+        self.assertTrue(
+            all(actual != anterior for anterior, actual in zip(traza, traza[1:]))
         )
 
     def test_pricing_encuentra_candidato_y_luego_termina(self):
