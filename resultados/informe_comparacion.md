@@ -8,16 +8,16 @@ Restricciones de recursos: **3**. Cota dual de sin GC: **1014.000**.
 
 | Métrica | sin gc | cg primal | cg dual | cg nativo |
 |---|---:|---:|---:|---:|
-| Mejor objetivo | **1014.00** | **1014.00** | **1014.00** | 704.00 |
-| # cols IP final | 238207 | **40** | **40** | 324 |
-| Tiempo (s) | 14.437 | 0.984 | **0.875** | 44.750 |
+| Mejor objetivo | **1014.00** | **1014.00** | **1014.00** | **1014.00** |
+| # cols IP final | 238207 | **40** | **40** | 42 |
+| Tiempo (s) | 14.954 | **0.938** | 1.015 | 2.641 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
 | sin_gc | 0 | optimal | not_applicable | True |
 | cg_primal | 37 | optimal | optimal | True |
 | cg_dual | 37 | optimal | optimal | True |
-| cg_nativo | 320 | timelimit | integrated_mip | False |
+| cg_nativo | 38 | optimal | integrated_mip | True |
 
 ## instancia_intermedia_b
 
@@ -25,16 +25,16 @@ Restricciones de recursos: **3**. Cota dual de sin GC: **527.000**.
 
 | Métrica | sin gc | cg primal | cg dual | cg nativo |
 |---|---:|---:|---:|---:|
-| Mejor objetivo | **527.00** | **527.00** | **527.00** | 460.00 |
-| # cols IP final | 90878 | **18** | **18** | 413 |
-| Tiempo (s) | 7.312 | **0.157** | 0.172 | 45.875 |
+| Mejor objetivo | **527.00** | **527.00** | **527.00** | **527.00** |
+| # cols IP final | 90878 | **18** | **18** | 68 |
+| Tiempo (s) | 7.094 | **0.188** | **0.188** | 44.157 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
 | sin_gc | 0 | optimal | not_applicable | True |
 | cg_primal | 15 | optimal | optimal | True |
 | cg_dual | 15 | optimal | optimal | True |
-| cg_nativo | 409 | timelimit | integrated_mip | False |
+| cg_nativo | 64 | timelimit | integrated_mip | False |
 
 ## instancia_reducida_exacta
 
@@ -42,16 +42,16 @@ Restricciones de recursos: **2**. Cota dual de sin GC: **164.000**.
 
 | Métrica | sin gc | cg primal | cg dual | cg nativo |
 |---|---:|---:|---:|---:|
-| Mejor objetivo | **164.00** | **164.00** | **164.00** | 50.00 |
-| # cols IP final | 1950 | 309 | **8** | 382 |
-| Tiempo (s) | 0.094 | 18.078 | **0.047** | 29.593 |
+| Mejor objetivo | **164.00** | **164.00** | **164.00** | **164.00** |
+| # cols IP final | 1950 | 309 | **8** | 11 |
+| Tiempo (s) | 0.094 | 18.875 | **0.047** | 0.063 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
 | sin_gc | 0 | optimal | not_applicable | True |
 | cg_primal | 306 | optimal | optimal | True |
 | cg_dual | 5 | optimal | optimal | True |
-| cg_nativo | 378 | optimal | integrated_mip | True |
+| cg_nativo | 7 | optimal | integrated_mip | True |
 
 **Evolución ZLP por iteración**
 

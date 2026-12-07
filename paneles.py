@@ -813,6 +813,12 @@ class PricerPaneles(Pricer):
         self.iteraciones = 0
         self.pricing_interrumpido = False
 
+    def pricerinit(self):
+        self.restricciones = [
+            self.model.getTransformedCons(restriccion)
+            for restriccion in self.restricciones
+        ]
+
     def _agregar_mejor(self, duales) -> bool:
         if self.pricing_interrumpido:
             return False
@@ -838,7 +844,8 @@ class PricerPaneles(Pricer):
             vtype="I",
             lb=0,
             ub=nuevo.cota,
-            obj=nuevo.beneficio,
+            # SCIP transforma el objetivo maximizante a minimizante para el pricer.
+            obj=-nuevo.beneficio,
             pricedVar=True,
         )
         for i, restriccion in enumerate(self.restricciones):

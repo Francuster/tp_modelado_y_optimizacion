@@ -220,11 +220,23 @@ class PanelesTests(unittest.TestCase):
             )
 
         self.assertEqual(resultado["estado"], "optimal")
-        self.assertEqual(resultado["objetivo"], 39)
+        self.assertEqual(resultado["objetivo"], 58)
         self.assertEqual(resultado["restricciones"], 1)
         self.assertGreater(resultado["variables"], 1)
         self.assertTrue(resultado["pricing_cerrado"])
         self.assertGreater(max(profundidades, default=0), 0)
+
+    def test_pricer_nativo_coincide_con_optimo_completo(self):
+        ruta = (
+            Path(__file__).resolve().parents[1]
+            / "instancias"
+            / "instancia_reducida_exacta.txt"
+        )
+        resultado = _resolver_gc_nativo_detallado(str(ruta), 60, False)
+
+        self.assertEqual(resultado["estado"], "optimal")
+        self.assertEqual(resultado["objetivo"], 164)
+        self.assertTrue(resultado["pricing_cerrado"])
 
     def test_pricer_nativo_devuelve_incumbente_si_corta_el_pricing(self):
         self.ruta.write_text(INSTANCIA_BRANCH, encoding="utf-8")
