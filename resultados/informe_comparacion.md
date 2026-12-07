@@ -10,7 +10,7 @@ Restricciones de recursos: **3**. Cota dual de sin GC: **1014.000**.
 |---|---:|---:|---:|---:|
 | Mejor objetivo | **1014.00** | **1014.00** | **1014.00** | **1014.00** |
 | # cols IP final | 238207 | **40** | **40** | 42 |
-| Tiempo (s) | 14.954 | **0.938** | 1.015 | 2.641 |
+| Tiempo (s) | 15.703 | 1.125 | **0.860** | 2.500 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
@@ -27,7 +27,7 @@ Restricciones de recursos: **3**. Cota dual de sin GC: **527.000**.
 |---|---:|---:|---:|---:|
 | Mejor objetivo | **527.00** | **527.00** | **527.00** | **527.00** |
 | # cols IP final | 90878 | **18** | **18** | 68 |
-| Tiempo (s) | 7.094 | **0.188** | **0.188** | 44.157 |
+| Tiempo (s) | 7.766 | 0.235 | **0.172** | 44.047 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
@@ -43,34 +43,27 @@ Restricciones de recursos: **2**. Cota dual de sin GC: **164.000**.
 | Métrica | sin gc | cg primal | cg dual | cg nativo |
 |---|---:|---:|---:|---:|
 | Mejor objetivo | **164.00** | **164.00** | **164.00** | **164.00** |
-| # cols IP final | 1950 | 309 | **8** | 11 |
-| Tiempo (s) | 0.094 | 18.875 | **0.047** | 0.063 |
+| # cols IP final | 1950 | **8** | **8** | 11 |
+| Tiempo (s) | 0.078 | 0.046 | **0.031** | 0.047 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
 | sin_gc | 0 | optimal | not_applicable | True |
-| cg_primal | 306 | optimal | optimal | True |
+| cg_primal | 5 | optimal | optimal | True |
 | cg_dual | 5 | optimal | optimal | True |
 | cg_nativo | 7 | optimal | integrated_mip | True |
 
-**Evolución ZLP por iteración**
-
-- Primal: `53;111.33333;120;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;150;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;164`
-- Dual: `53;111.33333;120;145;161.66667;164`
-
 ## CG primal vs CG dual
 
-En el enfoque primal se desactiva el presolve mientras se extraen duales; en el enfoque dual se conserva la configuración por defecto. La resolución entera final usa presolve en ambos.
+En el enfoque primal se desactiva el presolve del maestro primal y se seleccionan los precios resolviendo el dual restringido equivalente, verificando dualidad fuerte; en el enfoque dual se conserva la configuración por defecto. La resolución entera final usa presolve en ambos. Esta selección evita precios degenerados que pueden atraer columnas sin mejorar el ZLP.
 
 - **instancia_intermedia_a:** ambas variantes usaron 37 iteraciones; ZLP primal y dual: `150;410;645;683.11538;692.8022;714.19281;716.5522;729.7;751.19646;767.37862;775.83333;789.78571;800.44048;817.2515;829.60488;844.4359;855.41575;868.39652;880.04167;888.38095;900.70238;911.5;921.91667;932.33333;942.52273;951.33333;960.08333;968;975.91667;983.83333;985.25;991.5;997.75;1003.5833;1009.25;1010.75;1012.75;1014.5`.
 - **instancia_intermedia_b:** ambas variantes usaron 15 iteraciones; ZLP primal y dual: `130;325;427.34783;450.76364;456.53182;473.13047;477.00926;485.53333;502.4;514.26263;516.31111;520.81111;524.31111;525.86667;526.51852;527.22222`.
-- **instancia_reducida_exacta:** 306 iteraciones primal y 5 dual.
-  - ZLP primal: `53;111.33333;120;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;150;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;164`
-  - ZLP dual: `53;111.33333;120;145;161.66667;164`
+- **instancia_reducida_exacta:** ambas variantes usaron 5 iteraciones; ZLP primal y dual: `53;111.33333;120;145;161.66667;164`.
 
 ## Discusión
 
-El modelo sin GC entrega la referencia exacta cuando termina, pero mantiene todas las columnas válidas. Las variantes manuales reducen el IP final y permiten inspeccionar cada dual y la evolución de ZLP; su costo es administrar explícitamente la iteración y el tiempo remanente. Primal y dual deben alcanzar el mismo ZLP; una diferencia de trazas puede deberse a degeneración y a distintos caminos del solver.
+El modelo sin GC entrega la referencia exacta cuando termina, pero mantiene todas las columnas válidas. Las variantes manuales reducen el IP final y permiten inspeccionar cada dual y la evolución de ZLP; su costo es administrar explícitamente la iteración y el tiempo remanente. Primal y dual deben alcanzar el mismo ZLP; una diferencia de trazas puede deberse a degeneración y a distintos caminos del solver. Una meseta de ZLP puede ser válida, pero el pricing primal usa precios del dual equivalente para evitar columnas que sólo son atractivas bajo una solución dual degenerada.
 
 El pricer nativo integra generación de columnas en el MIP de SCIP: el solver puede solicitar columnas mientras resuelve relajaciones en los nodos de branching. Si esta fase no cierra dentro del presupuesto asignado, se resuelve un IP sobre las columnas reunidas para mejorar el incumbente, sin certificar el universo completo.
 

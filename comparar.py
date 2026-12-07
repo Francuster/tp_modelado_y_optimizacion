@@ -125,9 +125,12 @@ def escribir_informe(filas, destino: Path, segundos: float) -> None:
         [
             "## CG primal vs CG dual",
             "",
-            "En el enfoque primal se desactiva el presolve mientras se extraen "
-            "duales; en el enfoque dual se conserva la configuración por defecto. "
-            "La resolución entera final usa presolve en ambos.",
+            "En el enfoque primal se desactiva el presolve del maestro primal y "
+            "se seleccionan los precios resolviendo el dual restringido "
+            "equivalente, verificando dualidad fuerte; en el enfoque dual se "
+            "conserva la configuración por defecto. La resolución entera final "
+            "usa presolve en ambos. Esta selección evita precios degenerados que "
+            "pueden atraer columnas sin mejorar el ZLP.",
             "",
         ]
     )
@@ -196,7 +199,9 @@ def escribir_informe(filas, destino: Path, segundos: float) -> None:
             "ZLP; su costo es administrar explícitamente la iteración y el "
             "tiempo remanente. Primal y dual deben alcanzar el mismo ZLP; una "
             "diferencia de trazas puede deberse a degeneración y a distintos "
-            "caminos del solver.",
+            "caminos del solver. Una meseta de ZLP puede ser válida, pero el "
+            "pricing primal usa precios del dual equivalente para evitar "
+            "columnas que sólo son atractivas bajo una solución dual degenerada.",
             "",
             "El pricer nativo integra generación de columnas en el MIP de SCIP: "
             "el solver puede solicitar columnas mientras resuelve relajaciones "

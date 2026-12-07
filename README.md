@@ -79,11 +79,16 @@ devolver los identificadores seleccionados (puede quedar vacío)
 crear maestro LP con catálogo inicial y presolve desactivado
 mientras quede tiempo:
     resolver LP; si no es óptimo, detenerse
-    leer duales de recursos
+    resolver el maestro dual equivalente con el catálogo actual
+    verificar igualdad de objetivos primal-dual y leer y_i
     resolver pricing; si no hay costo reducido positivo, detenerse
     agregar esa columna al maestro
 resolver MIP entero con catálogo acumulado y tiempo remanente
 ```
+
+En CG primal, SCIP puede devolver un vector dual óptimo degenerado que atraiga
+columnas sin mejorar el ZLP. Por eso se seleccionan los precios resolviendo el
+dual restringido equivalente y se verifica dualidad fuerte antes del pricing.
 
 **CG dual**
 
