@@ -2,90 +2,77 @@
 
 Límite por método e instancia: **60 s**. El tiempo reportado cubre el algoritmo y la resolución, pero excluye la serialización de archivos; el CSV registra esa exportación por separado. El mejor tiempo se destaca sólo entre métodos con incumbente. Los archivos `.cip` y `.sol` se guardan en `resultados/`.
 
-## instancia_chica
+## instancia_intermedia_a
 
-Restricciones de recursos: **3**. Cota dual de sin GC: **324.605**.
-
-| Métrica | sin gc | cg primal | cg dual | cg nativo |
-|---|---:|---:|---:|---:|
-| Mejor objetivo | 323.00 | **324.00** | **324.00** | 319.00 |
-| # cols IP final | 50007 | **11** | **11** | 240 |
-| Tiempo (s) | 21.375 | **0.250** | 0.266 | 44.281 |
-
-| Variante | Iteraciones | Estado IP | Estado LP | Pricing cerrado |
-|---|---:|---|---|---|
-| sin_gc | 0 | timelimit | not_applicable | True |
-| cg_primal | 11 | optimal | optimal | True |
-| cg_dual | 11 | optimal | optimal | True |
-| cg_nativo | 240 | optimal | timelimit | False |
-
-## instancia_pesada
-
-Restricciones de recursos: **25**. Cota dual de sin GC: **—**.
+Restricciones de recursos: **3**. Cota dual de sin GC: **1014.000**.
 
 | Métrica | sin gc | cg primal | cg dual | cg nativo |
 |---|---:|---:|---:|---:|
-| Mejor objetivo | — | **2300.00** | 2200.00 | 1854.00 |
-| # cols IP final | 1378597 | **66** | 67 | 440 |
-| Tiempo (s) | 39.562 | 59.750 | 59.671 | **46.953** |
+| Mejor objetivo | **1014.00** | **1014.00** | **1014.00** | 704.00 |
+| # cols IP final | 238207 | **40** | **40** | 324 |
+| Tiempo (s) | 14.437 | 0.984 | **0.875** | 44.750 |
 
-| Variante | Iteraciones | Estado IP | Estado LP | Pricing cerrado |
+| Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
-| sin_gc | 0 | timelimit | not_applicable | False |
-| cg_primal | 66 | timelimit | optimal | False |
-| cg_dual | 67 | timelimit | optimal | False |
-| cg_nativo | 440 | optimal | optimal | False |
+| sin_gc | 0 | optimal | not_applicable | True |
+| cg_primal | 37 | optimal | optimal | True |
+| cg_dual | 37 | optimal | optimal | True |
+| cg_nativo | 320 | timelimit | integrated_mip | False |
+
+## instancia_intermedia_b
+
+Restricciones de recursos: **3**. Cota dual de sin GC: **527.000**.
+
+| Métrica | sin gc | cg primal | cg dual | cg nativo |
+|---|---:|---:|---:|---:|
+| Mejor objetivo | **527.00** | **527.00** | **527.00** | 460.00 |
+| # cols IP final | 90878 | **18** | **18** | 413 |
+| Tiempo (s) | 7.312 | **0.157** | 0.172 | 45.875 |
+
+| Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
+|---|---:|---|---|---|
+| sin_gc | 0 | optimal | not_applicable | True |
+| cg_primal | 15 | optimal | optimal | True |
+| cg_dual | 15 | optimal | optimal | True |
+| cg_nativo | 409 | timelimit | integrated_mip | False |
+
+## instancia_reducida_exacta
+
+Restricciones de recursos: **2**. Cota dual de sin GC: **164.000**.
+
+| Métrica | sin gc | cg primal | cg dual | cg nativo |
+|---|---:|---:|---:|---:|
+| Mejor objetivo | **164.00** | **164.00** | **164.00** | 50.00 |
+| # cols IP final | 1950 | 309 | **8** | 382 |
+| Tiempo (s) | 0.094 | 18.078 | **0.047** | 29.593 |
+
+| Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
+|---|---:|---|---|---|
+| sin_gc | 0 | optimal | not_applicable | True |
+| cg_primal | 306 | optimal | optimal | True |
+| cg_dual | 5 | optimal | optimal | True |
+| cg_nativo | 378 | optimal | integrated_mip | True |
 
 **Evolución ZLP por iteración**
 
-- Primal: `0;712.5;1480;1575;1587.5;1706.8182;1723.1405;1777.5;1805.2083;1831.8878;1853.3333;1913.3333;1922.0715;1984.9788;2016.2833;2075.2711;2140.3863;2169.8574;2181.7362;2198.481;2227.2189;2267.7766;2284.7128;2294.1333;2324.2975;2343.369;2349.4483;2353.2903;2353.7887;2359.4495;2360.8334;2362.3815;2363.0838;2395.7657;2414.4106;2417.7812;2419.1843;2423.4632;2427.033;2428.3452;2429.5577;2429.7601;2430.195;2431.4086;2431.6773;2432.098;2432.3439;2432.4019;2432.5703;2432.8409;2432.8512;2432.979;2433.0311;2433.0599;2433.1861;2433.325;2433.3714;2433.3728;2433.3745;2433.3931;2433.3957;2433.4249;2433.4258;2433.4305;2433.4396;2433.4417;2433.4431`
-- Dual: `0;712.5;1480;1575;1587.5;1706.8182;1723.1405;1777.5;1805.2083;1831.8878;1853.3333;1913.3333;1922.0715;1984.9788;2016.2833;2075.2711;2140.3863;2169.8574;2181.7362;2198.481;2227.2189;2267.7766;2284.7128;2294.1333;2324.2975;2343.369;2349.4483;2353.2903;2353.7887;2359.4495;2360.8334;2362.3815;2363.0838;2395.7657;2414.4106;2417.7812;2419.1843;2423.4632;2427.033;2428.3452;2429.5577;2429.7601;2430.195;2431.4086;2431.6773;2432.098;2432.3439;2432.4019;2432.5703;2432.8409;2432.8512;2432.979;2433.0311;2433.0599;2433.1861;2433.325;2433.3714;2433.3728;2433.3745;2433.3931;2433.3957;2433.4249;2433.4258;2433.4305;2433.4396;2433.4417;2433.4432`
-
-## instancia_sin_solucion
-
-Restricciones de recursos: **40**. Cota dual de sin GC: **—**.
-
-| Métrica | sin gc | cg primal | cg dual | cg nativo |
-|---|---:|---:|---:|---:|
-| Mejor objetivo | — | 1700.00 | **1700.00** | 1113.00 |
-| # cols IP final | 915528 | 124 | **108** | 362 |
-| Tiempo (s) | 39.563 | 59.953 | 59.671 | **58.953** |
-
-| Variante | Iteraciones | Estado IP | Estado LP | Pricing cerrado |
-|---|---:|---|---|---|
-| sin_gc | 0 | timelimit | not_applicable | False |
-| cg_primal | 124 | timelimit | optimal | False |
-| cg_dual | 108 | timelimit | optimal | False |
-| cg_nativo | 362 | timelimit | optimal | False |
-
-**Evolución ZLP por iteración**
-
-- Primal: `0;450;900;950;966.66667;966.66667;966.66667;966.66667;966.66667;983.33333;1016.6667;1035.1282;1187.5;1200;1270.8333;1278.5714;1283.3333;1300.5102;1341.3352;1356.7308;1369.2308;1388.8978;1407.8704;1410.4167;1414.704;1429.046;1437.5881;1443.6207;1455.9551;1466.3002;1489.4321;1505.3085;1514.3113;1520.8138;1529.1936;1535.1181;1536.0965;1554.551;1567.1346;1577.4374;1590.2321;1609.1038;1618.0896;1624.1567;1646.1841;1670.756;1684.9607;1703.8545;1713.9065;1719.2135;1722.6655;1732.5364;1747.6876;1750.7443;1756.5512;1759.4885;1763.6613;1770.5287;1777.8297;1782.446;1787.9881;1792.4177;1793.6586;1804.84;1812.4991;1816.8924;1819.537;1821.9986;1832.5206;1846.6642;1851.581;1858.5705;1877.0835;1882.2227;1885.3151;1888.556;1893.1408;1901.8323;1907.2465;1910.3623;1911.4111;1913.7263;1924.6336;1927.2327;1932.3048;1938.3628;1939.2568;1940.7495;1940.7744;1942.2888;1942.7633;1943.2591;1943.833;1944.4378;1944.7513;1945.0095;1945.8376;1946.2397;1946.3166;1946.4361;1946.6582;1946.681;1946.8486;1946.9036;1946.957;1947.0493;1947.1099;1947.1228;1947.1361;1947.1695;1947.2326;1947.3072;1947.3993;1947.4455;1947.462;1947.4745;1947.4859;1947.4903;1947.5082;1947.5257;1947.5315;1947.5368;1947.5432;1947.5476;1947.548`
-- Dual: `0;450;900;950;966.66667;966.66667;983.33333;1024;1060.101;1120.8333;1302.7778;1335.5769;1363.3333;1370.1087;1375.6944;1378.3635;1385.6183;1401.9841;1415.5303;1436.3163;1446.0989;1459.0358;1471.2685;1486.4015;1534.668;1554.0829;1569.7067;1574.7552;1577.4034;1579.3417;1581.2991;1581.6338;1590.6951;1600.9799;1633.1464;1656.1268;1671.9974;1692.4083;1705.4928;1719.632;1729.3931;1737.7175;1757.1334;1768.394;1778.3226;1788.8763;1804.0655;1815.3334;1821.3081;1829.1052;1838.7171;1845.7799;1849.6649;1854.4002;1859.3064;1863.0665;1864.4539;1868.9007;1871.5881;1876.8816;1879.6961;1887.9177;1902.9501;1915.3491;1920.6227;1923.6534;1926.0116;1928.6524;1930.0282;1931.8406;1934.0997;1934.4369;1936.193;1939.2694;1940.3328;1942.0345;1942.805;1943.3796;1943.8392;1944.3894;1944.5516;1944.8304;1945.5349;1945.7204;1945.9185;1946.3438;1946.4475;1946.6492;1946.7387;1946.8113;1946.9885;1946.9953;1947.1789;1947.2239;1947.2871;1947.3537;1947.3913;1947.4511;1947.459;1947.4699;1947.4788;1947.4911;1947.5134;1947.5189;1947.5233;1947.534;1947.5387;1947.5487`
+- Primal: `53;111.33333;120;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;150;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;164`
+- Dual: `53;111.33333;120;145;161.66667;164`
 
 ## CG primal vs CG dual
 
 En el enfoque primal se desactiva el presolve mientras se extraen duales; en el enfoque dual se conserva la configuración por defecto. La resolución entera final usa presolve en ambos.
 
-- **instancia_chica:** ambas variantes usaron 11 iteraciones; ZLP primal y dual: `0;256;313;321.02083;323.44444;324.14679;324.3125;324.45223;324.49223;324.51675;324.59245;324.60498`.
-- **instancia_pesada:** 66 iteraciones primal y 67 dual.
-  - ZLP primal: `0;712.5;1480;1575;1587.5;1706.8182;1723.1405;1777.5;1805.2083;1831.8878;1853.3333;1913.3333;1922.0715;1984.9788;2016.2833;2075.2711;2140.3863;2169.8574;2181.7362;2198.481;2227.2189;2267.7766;2284.7128;2294.1333;2324.2975;2343.369;2349.4483;2353.2903;2353.7887;2359.4495;2360.8334;2362.3815;2363.0838;2395.7657;2414.4106;2417.7812;2419.1843;2423.4632;2427.033;2428.3452;2429.5577;2429.7601;2430.195;2431.4086;2431.6773;2432.098;2432.3439;2432.4019;2432.5703;2432.8409;2432.8512;2432.979;2433.0311;2433.0599;2433.1861;2433.325;2433.3714;2433.3728;2433.3745;2433.3931;2433.3957;2433.4249;2433.4258;2433.4305;2433.4396;2433.4417;2433.4431`
-  - ZLP dual: `0;712.5;1480;1575;1587.5;1706.8182;1723.1405;1777.5;1805.2083;1831.8878;1853.3333;1913.3333;1922.0715;1984.9788;2016.2833;2075.2711;2140.3863;2169.8574;2181.7362;2198.481;2227.2189;2267.7766;2284.7128;2294.1333;2324.2975;2343.369;2349.4483;2353.2903;2353.7887;2359.4495;2360.8334;2362.3815;2363.0838;2395.7657;2414.4106;2417.7812;2419.1843;2423.4632;2427.033;2428.3452;2429.5577;2429.7601;2430.195;2431.4086;2431.6773;2432.098;2432.3439;2432.4019;2432.5703;2432.8409;2432.8512;2432.979;2433.0311;2433.0599;2433.1861;2433.325;2433.3714;2433.3728;2433.3745;2433.3931;2433.3957;2433.4249;2433.4258;2433.4305;2433.4396;2433.4417;2433.4432`
-- **instancia_sin_solucion:** 124 iteraciones primal y 108 dual.
-  - ZLP primal: `0;450;900;950;966.66667;966.66667;966.66667;966.66667;966.66667;983.33333;1016.6667;1035.1282;1187.5;1200;1270.8333;1278.5714;1283.3333;1300.5102;1341.3352;1356.7308;1369.2308;1388.8978;1407.8704;1410.4167;1414.704;1429.046;1437.5881;1443.6207;1455.9551;1466.3002;1489.4321;1505.3085;1514.3113;1520.8138;1529.1936;1535.1181;1536.0965;1554.551;1567.1346;1577.4374;1590.2321;1609.1038;1618.0896;1624.1567;1646.1841;1670.756;1684.9607;1703.8545;1713.9065;1719.2135;1722.6655;1732.5364;1747.6876;1750.7443;1756.5512;1759.4885;1763.6613;1770.5287;1777.8297;1782.446;1787.9881;1792.4177;1793.6586;1804.84;1812.4991;1816.8924;1819.537;1821.9986;1832.5206;1846.6642;1851.581;1858.5705;1877.0835;1882.2227;1885.3151;1888.556;1893.1408;1901.8323;1907.2465;1910.3623;1911.4111;1913.7263;1924.6336;1927.2327;1932.3048;1938.3628;1939.2568;1940.7495;1940.7744;1942.2888;1942.7633;1943.2591;1943.833;1944.4378;1944.7513;1945.0095;1945.8376;1946.2397;1946.3166;1946.4361;1946.6582;1946.681;1946.8486;1946.9036;1946.957;1947.0493;1947.1099;1947.1228;1947.1361;1947.1695;1947.2326;1947.3072;1947.3993;1947.4455;1947.462;1947.4745;1947.4859;1947.4903;1947.5082;1947.5257;1947.5315;1947.5368;1947.5432;1947.5476;1947.548`
-  - ZLP dual: `0;450;900;950;966.66667;966.66667;983.33333;1024;1060.101;1120.8333;1302.7778;1335.5769;1363.3333;1370.1087;1375.6944;1378.3635;1385.6183;1401.9841;1415.5303;1436.3163;1446.0989;1459.0358;1471.2685;1486.4015;1534.668;1554.0829;1569.7067;1574.7552;1577.4034;1579.3417;1581.2991;1581.6338;1590.6951;1600.9799;1633.1464;1656.1268;1671.9974;1692.4083;1705.4928;1719.632;1729.3931;1737.7175;1757.1334;1768.394;1778.3226;1788.8763;1804.0655;1815.3334;1821.3081;1829.1052;1838.7171;1845.7799;1849.6649;1854.4002;1859.3064;1863.0665;1864.4539;1868.9007;1871.5881;1876.8816;1879.6961;1887.9177;1902.9501;1915.3491;1920.6227;1923.6534;1926.0116;1928.6524;1930.0282;1931.8406;1934.0997;1934.4369;1936.193;1939.2694;1940.3328;1942.0345;1942.805;1943.3796;1943.8392;1944.3894;1944.5516;1944.8304;1945.5349;1945.7204;1945.9185;1946.3438;1946.4475;1946.6492;1946.7387;1946.8113;1946.9885;1946.9953;1947.1789;1947.2239;1947.2871;1947.3537;1947.3913;1947.4511;1947.459;1947.4699;1947.4788;1947.4911;1947.5134;1947.5189;1947.5233;1947.534;1947.5387;1947.5487`
-
-## Observaciones de esta corrida
-
-- **instancia_chica:** sin GC terminó con `timelimit`; incumbente 323.00. Cota dual: 324.605.
-- **instancia_pesada:** sin GC terminó con `timelimit`; no obtuvo un incumbente. Cota dual: —.
-- **instancia_sin_solucion:** sin GC terminó con `timelimit`; no obtuvo un incumbente. Cota dual: —.
+- **instancia_intermedia_a:** ambas variantes usaron 37 iteraciones; ZLP primal y dual: `150;410;645;683.11538;692.8022;714.19281;716.5522;729.7;751.19646;767.37862;775.83333;789.78571;800.44048;817.2515;829.60488;844.4359;855.41575;868.39652;880.04167;888.38095;900.70238;911.5;921.91667;932.33333;942.52273;951.33333;960.08333;968;975.91667;983.83333;985.25;991.5;997.75;1003.5833;1009.25;1010.75;1012.75;1014.5`.
+- **instancia_intermedia_b:** ambas variantes usaron 15 iteraciones; ZLP primal y dual: `130;325;427.34783;450.76364;456.53182;473.13047;477.00926;485.53333;502.4;514.26263;516.31111;520.81111;524.31111;525.86667;526.51852;527.22222`.
+- **instancia_reducida_exacta:** 306 iteraciones primal y 5 dual.
+  - ZLP primal: `53;111.33333;120;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;145;150;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;162.5;164`
+  - ZLP dual: `53;111.33333;120;145;161.66667;164`
 
 ## Discusión
 
 El modelo sin GC entrega la referencia exacta cuando termina, pero mantiene todas las columnas válidas. Las variantes manuales reducen el IP final y permiten inspeccionar cada dual y la evolución de ZLP; su costo es administrar explícitamente la iteración y el tiempo remanente. Primal y dual deben alcanzar el mismo ZLP; una diferencia de trazas puede deberse a degeneración y a distintos caminos del solver.
 
-El pricer nativo delega el ciclo de pricing en SCIP y puede agregar un número distinto de columnas por el orden de llamadas. Su integración es más compacta conceptualmente, pero menos transparente para registrar iteraciones y precios. En estas instancias se priorizó usar el catálogo acumulado para obtener una solución entera final dentro del presupuesto.
+El pricer nativo integra generación de columnas en el MIP de SCIP: el solver puede solicitar columnas mientras resuelve relajaciones en los nodos de branching. Si esta fase no cierra dentro del presupuesto asignado, se resuelve un IP sobre las columnas reunidas para mejorar el incumbente, sin certificar el universo completo.
 
 Los tiempos observados en las instancias pequeñas son del orden de milisegundos y no permiten afirmar una ventaja de rendimiento estable; conviene repetir con un límite mayor y varias semillas. La instancia exigente aumenta el universo de columnas, pero el resultado de `sin_gc` indica si el modelo completo fue resoluble para el equipo y límite utilizados.
 
@@ -93,6 +80,6 @@ Los tiempos observados en las instancias pequeñas son del orden de milisegundos
 
 El pricing genera patrones enteros con `0 <= a_i <= ceil(sqrt(b_i))`, `10 <= c <= 100` y `1 <= w <= 5`, sujetos al trade-off con promedios tecnológicos de la instancia inicial. El costo de infraestructura no se incluye (`beta = 0`). La cota dual corresponde al MIP directo sin GC sólo cuando `sin_gc` completó la enumeración; de lo contrario se informa como no disponible para el universo completo.
 
-La generación manual agrega el mayor costo reducido positivo; la variante nativa utiliza `includePricer`. En todos los casos, el IP final se resuelve con el catálogo acumulado y el tiempo remanente.
+La generación manual agrega el mayor costo reducido positivo y resuelve después un IP sobre el catálogo reunido. La variante nativa usa `includePricer` sobre un maestro MIP para generar columnas durante el branch-and-bound y, si queda tiempo, resuelve un IP sobre el catálogo acumulado como consolidación.
 
-El estado `optimal` del IP de una variante CG certifica el óptimo del catálogo generado, no necesariamente el entero del universo completo. `pricing_cerrado=True` certifica cierre de la relajación lineal completa para el dominio finito de patrones definido, pero no elimina esa diferencia entre el óptimo LP y el óptimo entero. En sin GC, sólo `optimal` certifica el entero completo; con `timelimit`, se reportan incumbente y cota dual por separado.
+En CG manual, el estado `optimal` del IP certifica el óptimo del catálogo generado, no necesariamente el entero del universo completo; `pricing_cerrado=True` certifica el cierre de su relajación lineal. En CG nativo, `pricing_cerrado=True` sólo se marca cuando SCIP termina optimalmente el branch-and-price; el IP de consolidación no amplía esa certificación. En sin GC, sólo `optimal` certifica el entero completo; con `timelimit`, se reportan incumbente y cota dual por separado.
