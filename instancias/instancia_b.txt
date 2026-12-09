@@ -1,4 +1,4 @@
-# Instancia intermedia B; sin_gc completo y optimo multi-panel verificados
+# Instancia B; sin_gc completo y optimo multi-panel verificados
 N 4
 M 3
 BETA 0

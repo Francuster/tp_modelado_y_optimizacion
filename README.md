@@ -15,7 +15,8 @@ original). El trade-off usa `alpha_promedio[i] = mean_j(alpha_ij)` y
 `gamma` se conserva. La cota de producción de cada panel nuevo es el promedio
 redondeado de los `u_j` iniciales. Los valores originales de `ALPHA`, `GAMMA`
 y `K` no se modifican. Los paneles iniciales que no cumplan la cota de consumo,
-no negatividad y trade-off se descartan.
+no negatividad y trade-off no se usan tal cual: sólo sirven de base para
+completar el catálogo inicial cuando éste queda con menos de `m` diseños.
 
 ## Modelos
 
@@ -70,8 +71,20 @@ etapa.
 validar diseños iniciales con la cota sqrt y el trade-off
 seleccionar el diseño inicial de menor consumo para cada recurso
 agregar el diseño inicial de mayor beneficio normalizado por consumo
-devolver los identificadores seleccionados (puede quedar vacío)
+mientras haya menos de m diseños:
+    agregar diseños iniciales válidos aún no seleccionados
+    reparar diseños inválidos y agregar los que aporten un patrón nuevo
+    derivar variantes con una unidad más de un recurso
+devolver los diseños seleccionados
 ```
+
+Para reparar un diseño, sus consumos se llevan a `[0, ceil(sqrt(b_i))]` y se
+agregan recursos hasta cumplir el trade-off. Si su beneficio es inalcanzable aun
+con todos los recursos en su cota, se reduce conservando los consumos, con
+`c >= 10`. El diseño reparado usa `alpha_promedio`, `k_promedio`, `w = 5` y la
+cota de producción de los paneles nuevos, de modo que pertenece al mismo
+universo que el pricing y `sin_gc`. El catálogo sólo queda con menos de `m`
+diseños si la instancia no admite más patrones válidos.
 
 **CG primal**
 
@@ -128,15 +141,15 @@ python comparar.py
 ```
 
 `generate_instance.py` conserva el generador original. Sin argumentos,
-`comparar.py` compara `instancias/instancia_intermedia_a.txt`,
-`instancias/instancia_intermedia_b.txt` e
-`instancias/instancia_reducida_exacta.txt`, con un límite predeterminado de 60
+`comparar.py` compara `instancias/instancia_a.txt`,
+`instancias/instancia_b.txt` e
+`instancias/instancia_c.txt`, con un límite predeterminado de 60
 segundos por método e instancia. Estas instancias reemplazan los archivos de
 ejemplo generados anteriormente. También acepta rutas explícitas y permite
 cambiar el límite:
 
 ```powershell
-python comparar.py instancias\instancia_intermedia_a.txt instancias\instancia_intermedia_b.txt instancias\instancia_reducida_exacta.txt --segundos 60
+python comparar.py instancias\instancia_a.txt instancias\instancia_b.txt instancias\instancia_c.txt --segundos 60
 ```
 
 La comparación ejecuta `sin_gc`, `cg_primal`, `cg_dual` y `cg_nativo` con el
@@ -164,5 +177,5 @@ obtener métricas actualizadas.
 
 
 ````bash
-python comparar.py instancias\instancia_intermedia_a.txt instancias\instancia_intermedia_b.txt instancias\instancia_reducida_exacta.txt --segundos 60
+python comparar.py instancias\instancia_a.txt instancias\instancia_b.txt instancias\instancia_c.txt --segundos 60
 ````

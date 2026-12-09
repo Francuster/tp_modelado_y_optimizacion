@@ -8,6 +8,8 @@ from paneles import (
     Maestro,
     PricerPaneles,
     _resolver_gc_detallado,
+    _diseno_tecnologicamente_valido,
+    _reparar_diseno,
     _resolver_gc_nativo_detallado,
     catalogo_inicial,
     leer_instancia,
@@ -60,6 +62,25 @@ ALPHA 1 1 0.975
 K 1 0.05
 """
 
+DIRECTORIO_INSTANCIAS = Path(__file__).resolve().parent.parent / "instancias"
+
+
+def _texto_instancia(disenos, disponibilidad, alpha=1.0, gamma=0.0, k=0.5):
+    """Serializa una instancia a partir de tuplas (recursos, beneficio)."""
+    lineas = [
+        f"N {len(disenos)}",
+        f"M {len(disponibilidad)}",
+        "BETA 0",
+        f"GAMMA {gamma}",
+    ]
+    for i, b in enumerate(disponibilidad, start=1):
+        lineas.append(f"B {i} {b}")
+    for j, (recursos, beneficio) in enumerate(disenos, start=1):
+        lineas.extend([f"DISENO {j} {beneficio} 1 5", f"K {j} {k}"])
+        for i, consumo in enumerate(recursos, start=1):
+            lineas.extend([f"A {i} {j} {consumo}", f"ALPHA {i} {j} {alpha}"])
+    return "\n".join(lineas) + "\n"
+
 
 class PanelesTests(unittest.TestCase):
     def setUp(self):
@@ -106,13 +127,106 @@ class PanelesTests(unittest.TestCase):
                     1, {d.indice for d in instancia.disenos_validos}
                 )
 
-    def test_catalogo_inicial_solo_contiene_indices_validos(self):
+    def _catalogo_de(self, disenos, disponibilidad, **parametros):
+        self.ruta.write_text(
+            _texto_instancia(disenos, disponibilidad, **parametros),
+            encoding="utf-8",
+        )
+        return leer_instancia(str(self.ruta)), catalogo_inicial(str(self.ruta))
+
+    def _verificar_catalogo(self, instancia, catalogo):
+        for diseno in catalogo:
+            self.assertTrue(_diseno_tecnologicamente_valido(instancia, diseno))
+        indices = [d.indice for d in catalogo]
+        patrones = [(d.recursos, d.beneficio) for d in catalogo]
+        self.assertEqual(len(indices), len(set(indices)))
+        self.assertEqual(len(patrones), len(set(patrones)))
+
+    def test_catalogo_inicial_solo_contiene_disenos_validos(self):
         instancia = leer_instancia(str(self.ruta))
         catalogo = catalogo_inicial(str(self.ruta))
-        indices_validos = {d.indice for d in instancia.disenos_validos}
-        self.assertTrue(catalogo)
-        self.assertTrue(set(catalogo).issubset(indices_validos))
-        self.assertEqual(len(catalogo), len(set(catalogo)))
+        self.assertGreaterEqual(len(catalogo), instancia.m)
+        self.assertTrue(set(catalogo).issubset(instancia.disenos_validos))
+        self._verificar_catalogo(instancia, catalogo)
+
+    def test_catalogo_completa_primero_con_disenos_validos_originales(self):
+        instancia, catalogo = self._catalogo_de(
+            [((0, 0, 0), 50), ((1, 1, 1), 10), ((1, 1, 1), 12)],
+            (9, 9, 9),
+            gamma=1.0,
+            k=0.01,
+        )
+        self.assertEqual([d.indice for d in catalogo], [1, 2, 3])
+        self.assertTrue(set(catalogo).issubset(instancia.disenos_validos))
+
+    def test_catalogo_repara_disenos_si_ninguno_es_valido(self):
+        instancia, catalogo = self._catalogo_de(
+            [((5, 1, 1), 100), ((1, 9, 1), 100), ((1, 1, 9), 100)],
+            (4, 9, 16),
+        )
+        self.assertEqual(instancia.disenos_validos, ())
+        self.assertEqual(len(catalogo), instancia.m)
+        self.assertTrue(all(d.indice > instancia.n for d in catalogo))
+        self._verificar_catalogo(instancia, catalogo)
+
+    def test_catalogo_deriva_variantes_con_pocos_disenos_base(self):
+        instancia, catalogo = self._catalogo_de(
+            [((1, 1, 1), 10)], (9, 9, 9)
+        )
+        self.assertEqual(len(catalogo), instancia.m)
+        self._verificar_catalogo(instancia, catalogo)
+
+    def test_catalogo_queda_corto_si_ningun_patron_es_posible(self):
+        _, catalogo = self._catalogo_de(
+            [((1, 1, 1), 10), ((2, 2, 2), 20)], (9, 9, 9), k=100
+        )
+        self.assertEqual(catalogo, [])
+
+    def test_catalogo_de_instancias_del_repositorio(self):
+        esperados = {"instancia_a": [1, 3, 4], "instancia_b": [1, 3, 4]}
+        for nombre, indices in esperados.items():
+            with self.subTest(nombre=nombre):
+                catalogo = catalogo_inicial(
+                    str(DIRECTORIO_INSTANCIAS / f"{nombre}.txt")
+                )
+                self.assertEqual([d.indice for d in catalogo], indices)
+
+        ruta = str(DIRECTORIO_INSTANCIAS / "instancia_c.txt")
+        instancia = leer_instancia(ruta)
+        catalogo = catalogo_inicial(ruta)
+        self.assertEqual(len(catalogo), instancia.m)
+        self._verificar_catalogo(instancia, catalogo)
+
+    def test_reparar_agrega_recursos_si_el_beneficio_es_alcanzable(self):
+        instancia, _ = self._catalogo_de([((5, 0, 0), 12)], (4, 9, 16))
+        reparado = _reparar_diseno(instancia, instancia.disenos[0])
+        self.assertEqual(reparado.beneficio, 12)
+        self.assertEqual(sum(reparado.recursos), 6)
+        self.assertEqual(reparado.recursos[0], 2)
+        self.assertTrue(_diseno_tecnologicamente_valido(instancia, reparado))
+
+    def test_reparar_reduce_beneficio_si_es_inalcanzable(self):
+        instancia, _ = self._catalogo_de([((5, 3, 0), 100)], (4, 9, 16))
+        reparado = _reparar_diseno(instancia, instancia.disenos[0])
+        self.assertEqual(reparado.recursos, (2, 3, 0))
+        self.assertEqual(reparado.beneficio, 10)
+        self.assertTrue(_diseno_tecnologicamente_valido(instancia, reparado))
+
+    def test_metodos_resuelven_con_catalogo_reparado(self):
+        self._catalogo_de(
+            [((5, 1, 1), 100), ((1, 9, 1), 100), ((1, 1, 9), 100)],
+            (4, 9, 16),
+        )
+        for variante in ("primal", "dual"):
+            with self.subTest(variante=variante):
+                resultado = _resolver_gc_detallado(str(self.ruta), 10, variante)
+                self.assertEqual(resultado["estado"], "optimal")
+                self.assertIsNotNone(resultado["objetivo"])
+        nativo = _resolver_gc_nativo_detallado(str(self.ruta), 10, False)
+        self.assertIsNotNone(nativo["objetivo"])
+        self.assertEqual(
+            len(nativo["catalogo"]), len(set(nativo["catalogo"]))
+        )
 
     def test_archivo_inexistente_y_mal_formado(self):
         with self.assertRaises(FileNotFoundError):

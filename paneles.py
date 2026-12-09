@@ -5,7 +5,8 @@ from __future__ import annotations
 import csv
 import math
 import time
-from dataclasses import dataclass
+from collections import deque
+from dataclasses import dataclass, replace
 from itertools import product
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
@@ -206,35 +207,166 @@ def leer_instancia(path_instancia: str) -> Instancia:
     )
 
 
-def catalogo_inicial(path_instancia: str) -> List[int]:
-    """Selecciona diseños válidos diversos para iniciar el maestro."""
+def _clave_eficiencia(diseno: Diseno) -> Tuple[float, int, int]:
+    return (
+        diseno.beneficio / (1 + sum(diseno.recursos)),
+        diseno.beneficio,
+        -diseno.indice,
+    )
+
+
+def _patron(diseno: Diseno) -> Tuple[Tuple[int, ...], int]:
+    """Datos del diseño que determinan su columna en el maestro."""
+    return diseno.recursos, diseno.beneficio
+
+
+def _reparar_diseno(instancia: Instancia, diseno: Diseno) -> Optional[Diseno]:
+    """Adapta un diseño al dominio del pricing; devuelve None si no es posible.
+
+    Lleva los consumos a sus cotas y agrega recursos hasta cumplir el trade-off.
+    Si el beneficio es inalcanzable incluso con todos los recursos en su cota,
+    lo reduce conservando los consumos, para no colapsar los diseños reparados
+    en un mismo patrón. Usa los parámetros promedio de la instancia, por lo que
+    el resultado pertenece al mismo universo que los paneles generados.
+    """
+    if instancia.cota_produccion_generada < 1:
+        return None
+    limites = instancia.limite_recursos
+    alpha = instancia.alpha_promedio
+    k = instancia.k_promedio
+    recursos = [
+        min(max(consumo, 0), limites[i])
+        for i, consumo in enumerate(diseno.recursos)
+    ]
+
+    def esfuerzo(consumos: Sequence[int]) -> float:
+        return (
+            sum(alpha[i] * consumos[i] for i in range(instancia.m))
+            + instancia.gamma * MAX_POTENCIA_W
+            + TOLERANCIA
+        )
+
+    esfuerzo_maximo = esfuerzo(
+        [
+            limites[i] if alpha[i] > 0 else recursos[i]
+            for i in range(instancia.m)
+        ]
+    )
+    beneficio = min(max(diseno.beneficio, MIN_BENEFICIO_C), MAX_BENEFICIO_C)
+    if k > 0 and k * beneficio > esfuerzo_maximo:
+        beneficio = max(MIN_BENEFICIO_C, math.floor(esfuerzo(recursos) / k))
+
+    while esfuerzo(recursos) < k * beneficio:
+        ampliables = [
+            i
+            for i in range(instancia.m)
+            if alpha[i] > 0 and recursos[i] < limites[i]
+        ]
+        if not ampliables:
+            return None
+        # Mayor aporte al trade-off por fracción de capacidad consumida.
+        elegido = max(
+            ampliables,
+            key=lambda i: (alpha[i] * instancia.disponibilidad[i], -i),
+        )
+        recursos[elegido] += 1
+
+    return Diseno(
+        indice=diseno.indice,
+        beneficio=beneficio,
+        potencia=MAX_POTENCIA_W,
+        cota=instancia.cota_produccion_generada,
+        recursos=tuple(recursos),
+        alpha=alpha,
+        k=k,
+    )
+
+
+def _completar_catalogo(
+    instancia: Instancia, seleccionados: List[Diseno]
+) -> List[Diseno]:
+    """Completa el catálogo hasta m diseños distintos, si es posible."""
+    catalogo = list(seleccionados)
+    patrones = {_patron(diseno) for diseno in catalogo}
+    siguiente_indice = instancia.n + 1
+
+    def agregar(diseno: Diseno) -> None:
+        catalogo.append(diseno)
+        patrones.add(_patron(diseno))
+
+    indices = {diseno.indice for diseno in catalogo}
+    validos = instancia.disenos_validos
+    for diseno in sorted(validos, key=_clave_eficiencia, reverse=True):
+        if len(catalogo) >= instancia.m:
+            return catalogo
+        if diseno.indice not in indices and _patron(diseno) not in patrones:
+            agregar(diseno)
+
+    indices_validos = {diseno.indice for diseno in validos}
+    reparados = [
+        reparado
+        for reparado in (
+            _reparar_diseno(instancia, diseno)
+            for diseno in instancia.disenos
+            if diseno.indice not in indices_validos
+        )
+        if reparado is not None
+    ]
+    for diseno in sorted(reparados, key=_clave_eficiencia, reverse=True):
+        if len(catalogo) >= instancia.m:
+            return catalogo
+        if _patron(diseno) not in patrones:
+            agregar(replace(diseno, indice=siguiente_indice))
+            siguiente_indice += 1
+
+    # Con pocos diseños base, deriva variantes con una unidad más de un recurso.
+    pendientes = deque(catalogo)
+    while pendientes and len(catalogo) < instancia.m:
+        base = pendientes.popleft()
+        for i in range(instancia.m):
+            if len(catalogo) >= instancia.m:
+                break
+            recursos = list(base.recursos)
+            recursos[i] += 1
+            if recursos[i] > instancia.limite_recursos[i]:
+                continue
+            variante = _reparar_diseno(
+                instancia, replace(base, recursos=tuple(recursos))
+            )
+            if variante is None or _patron(variante) in patrones:
+                continue
+            variante = replace(variante, indice=siguiente_indice)
+            siguiente_indice += 1
+            agregar(variante)
+            pendientes.append(variante)
+    return catalogo
+
+
+def catalogo_inicial(path_instancia: str) -> List[Diseno]:
+    """Selecciona diseños válidos diversos y completa hasta m si es posible.
+
+    Devuelve menos de m diseños sólo si la instancia no admite más patrones
+    válidos, por ejemplo cuando el beneficio mínimo es inalcanzable.
+    """
     instancia = leer_instancia(path_instancia)
     candidatos = instancia.disenos_validos
-    if not candidatos:
-        return []
+    seleccionados: Dict[int, Diseno] = {}
+    if candidatos:
+        for i in range(instancia.m):
+            mejor = min(
+                candidatos,
+                key=lambda d: (
+                    d.recursos[i],
+                    -d.beneficio / (1 + sum(d.recursos)),
+                    d.indice,
+                ),
+            )
+            seleccionados[mejor.indice] = mejor
+        mejor_eficiencia = max(candidatos, key=_clave_eficiencia)
+        seleccionados[mejor_eficiencia.indice] = mejor_eficiencia
 
-    seleccionados = set()
-    for i in range(instancia.m):
-        mejor = min(
-            candidatos,
-            key=lambda d: (
-                d.recursos[i],
-                -d.beneficio / (1 + sum(d.recursos)),
-                d.indice,
-            ),
-        )
-        seleccionados.add(mejor.indice)
-
-    mejor_eficiencia = max(
-        candidatos,
-        key=lambda d: (
-            d.beneficio / (1 + sum(d.recursos)),
-            d.beneficio,
-            -d.indice,
-        ),
-    )
-    seleccionados.add(mejor_eficiencia.indice)
-    return sorted(seleccionados)
+    catalogo = _completar_catalogo(instancia, list(seleccionados.values()))
+    return sorted(catalogo, key=lambda diseno: diseno.indice)
 
 
 class Maestro:
@@ -927,10 +1059,10 @@ class PricerPaneles(Pricer):
         return {"result": SCIP_RESULT.SUCCESS}
 
 
-def _diseno_semilla(instancia: Instancia) -> Optional[Diseno]:
+def _diseno_semilla(instancia: Instancia, indice: int) -> Optional[Diseno]:
     """Construye un panel factible de baja exigencia para sembrar el MIP."""
     diseno = Diseno(
-        indice=instancia.n + 1,
+        indice=indice,
         beneficio=MIN_BENEFICIO_C,
         potencia=MAX_POTENCIA_W,
         cota=instancia.cota_produccion_generada,
@@ -956,10 +1088,11 @@ def _resolver_gc_nativo_detallado(
     instancia = leer_instancia(path_instancia)
     if segundos < 0:
         raise ValueError("segundos debe ser no negativo")
-    catalogo_base = catalogo_inicial(path_instancia)
-    disenos_originales = {d.indice: d for d in instancia.disenos_validos}
-    disenos_base = [disenos_originales[indice] for indice in catalogo_base]
-    semilla = _diseno_semilla(instancia)
+    disenos_base = catalogo_inicial(path_instancia)
+    semilla = _diseno_semilla(
+        instancia,
+        max([instancia.n] + [d.indice for d in disenos_base]) + 1,
+    )
     if semilla is not None and all(
         (d.recursos, d.beneficio, d.potencia, d.cota)
         != (

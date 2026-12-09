@@ -9,9 +9,9 @@ from paneles import comparar_instancias
 METODOS = ("sin_gc", "cg_primal", "cg_dual", "cg_nativo")
 DIRECTORIO_PROYECTO = Path(__file__).resolve().parent
 INSTANCIAS_DEFAULT = (
-    DIRECTORIO_PROYECTO / "instancias" / "instancia_intermedia_a.txt",
-    DIRECTORIO_PROYECTO / "instancias" / "instancia_intermedia_b.txt",
-    DIRECTORIO_PROYECTO / "instancias" / "instancia_reducida_exacta.txt",
+    DIRECTORIO_PROYECTO / "instancias" / "instancia_a.txt",
+    DIRECTORIO_PROYECTO / "instancias" / "instancia_b.txt",
+    DIRECTORIO_PROYECTO / "instancias" / "instancia_c.txt",
 )
 
 
@@ -254,8 +254,8 @@ def main():
         "instancias",
         nargs="*",
         help=(
-            "Rutas a instancias; si se omiten, usa instancia_chica.txt, "
-            "instancia_pesada.txt e instancia_sin_solucion.txt."
+            "Rutas a instancias; si se omiten, usa instancia_a.txt, "
+            "instancia_b.txt e instancia_c.txt."
         ),
     )
     parser.add_argument(
