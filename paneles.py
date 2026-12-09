@@ -396,6 +396,10 @@ def resolver_GC_relajado(modelo: Maestro, catalogo=None) -> dict:
         }
 
     if modelo.variante == "primal":
+        # duales = [
+        #     max(0.0, -modelo.modelo.getDualsolLinear(restriccion))
+        #     for restriccion in modelo.restricciones
+        # ]
         duales, estado_dual = _seleccionar_duales_equivalentes(modelo)
         if duales is None:
             return {
@@ -1174,15 +1178,23 @@ def resolver_sin_gc(
         segundos - (time.monotonic() - inicio) - RESERVA_TIEMPO_SEGUNDOS
     )
     tiempo_transformacion_estimado = (
-        0.25 + 2e-6 * len(variables) * instancia.m
+        0.25 + 2e-5 * len(variables) * instancia.m
+    )
+    tiempo_exportacion_estimado = (
+        0.25 + 2e-5 * len(variables) * instancia.m
+        if imprimir_archivo
+        else 0.0
     )
     fue_resuelto = restante_solver > max(
-        TIEMPO_MINIMO_SOLVER, tiempo_transformacion_estimado
+        TIEMPO_MINIMO_SOLVER,
+        tiempo_transformacion_estimado + tiempo_exportacion_estimado,
     )
     if fue_resuelto:
-        limite_solver = min(
-            max(TIEMPO_MINIMO_SOLVER, restante_solver - RESERVA_TIEMPO_SEGUNDOS),
-            max(TIEMPO_MINIMO_SOLVER, 0.3 * segundos),
+        limite_solver = max(
+            TIEMPO_MINIMO_SOLVER,
+            restante_solver
+            - tiempo_transformacion_estimado
+            - tiempo_exportacion_estimado,
         )
         modelo.setParam("presolving/maxrounds", 0)
         modelo.setParam(

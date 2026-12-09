@@ -2,7 +2,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from paneles import (
     Maestro,
@@ -15,6 +15,7 @@ from paneles import (
     resolver_GC_pricing,
     resolver_GC_relajado,
     resolver_GC,
+    resolver_sin_gc,
 )
 from generate_instance import generar_instancia
 
@@ -134,13 +135,8 @@ class PanelesTests(unittest.TestCase):
         )
 
     def test_primal_evitar_repetir_zlp_por_duales_degenerados(self):
-        ruta = (
-            Path(__file__).resolve().parents[1]
-            / "instancias"
-            / "instancia_reducida_exacta.txt"
-        )
         resultado = _resolver_gc_detallado(
-            str(ruta),
+            str(self.ruta),
             10,
             "primal",
         )
@@ -248,12 +244,7 @@ class PanelesTests(unittest.TestCase):
         self.assertGreater(max(profundidades, default=0), 0)
 
     def test_pricer_nativo_coincide_con_optimo_completo(self):
-        ruta = (
-            Path(__file__).resolve().parents[1]
-            / "instancias"
-            / "instancia_reducida_exacta.txt"
-        )
-        resultado = _resolver_gc_nativo_detallado(str(ruta), 60, False)
+        resultado = _resolver_gc_nativo_detallado(str(self.ruta), 60, False)
 
         self.assertEqual(resultado["estado"], "optimal")
         self.assertEqual(resultado["objetivo"], 164)
@@ -281,6 +272,30 @@ class PanelesTests(unittest.TestCase):
         self.assertIsNone(objetivo)
         self.assertEqual(restricciones, 2)
         self.assertGreaterEqual(variables, 1)
+
+    def test_sin_gc_reserva_tiempo_de_transformacion_y_exportacion(self):
+        modelo = Mock()
+        modelo.getNSols.return_value = 1
+        modelo.getStatus.return_value = "optimal"
+        modelo.getObjVal.return_value = 42
+        modelo.getDualbound.return_value = 42
+        variables = {indice: None for indice in range(50_000)}
+
+        with patch("paneles._enumerar_patrones", return_value=([], True)), patch(
+            "paneles._modelo_entero", return_value=(modelo, variables, True)
+        ), patch("paneles.time.monotonic", side_effect=[0, 1, 1.1, 1.2, 1.3]):
+            resultado = resolver_sin_gc(
+                str(self.ruta),
+                10,
+                imprimir_archivo=True,
+                carpeta_salida=self.directorio.name,
+            )
+
+        modelo.setParam.assert_any_call("limits/time", 4.25)
+        modelo.optimize.assert_called_once_with()
+        modelo.writeProblem.assert_called_once()
+        modelo.writeBestSol.assert_called_once()
+        self.assertEqual(resultado["estado"], "optimal")
 
 
 if __name__ == "__main__":
