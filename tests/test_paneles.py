@@ -248,20 +248,11 @@ class PanelesTests(unittest.TestCase):
             places=6,
         )
 
-    def test_primal_evitar_repetir_zlp_por_duales_degenerados(self):
-        resultado = _resolver_gc_detallado(
-            str(self.ruta),
-            10,
-            "primal",
-        )
-        traza = resultado["traza_lp"]
-
-        self.assertEqual(resultado["estado"], "optimal")
-        self.assertEqual(resultado["objetivo"], 164)
-        self.assertTrue(resultado["pricing_cerrado"])
-        self.assertTrue(
-            all(actual != anterior for anterior, actual in zip(traza, traza[1:]))
-        )
+        duales_esperados = [
+            max(0.0, -primal.modelo.getDualsolLinear(restriccion))
+            for restriccion in primal.restricciones
+        ]
+        self.assertEqual(resultado_primal["duales"], duales_esperados)
 
     def test_pricing_encuentra_candidato_y_luego_termina(self):
         instancia = leer_instancia(str(self.ruta))

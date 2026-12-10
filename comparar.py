@@ -125,12 +125,12 @@ def escribir_informe(filas, destino: Path, segundos: float) -> None:
         [
             "## CG primal vs CG dual",
             "",
-            "En el enfoque primal se desactiva el presolve del maestro primal y "
-            "se seleccionan los precios resolviendo el dual restringido "
-            "equivalente, verificando dualidad fuerte; en el enfoque dual se "
+            "En el enfoque primal se desactiva el presolve del maestro y se "
+            "extraen los precios directamente de las restricciones de recursos; "
+            "en el enfoque dual se usan las variables duales de recursos y se "
             "conserva la configuración por defecto. La resolución entera final "
-            "usa presolve en ambos. Esta selección evita precios degenerados que "
-            "pueden atraer columnas sin mejorar el ZLP.",
+            "usa presolve en ambos. Por degeneración, el ZLP puede repetirse "
+            "entre iteraciones.",
             "",
         ]
     )
@@ -197,11 +197,11 @@ def escribir_informe(filas, destino: Path, segundos: float) -> None:
             "mantiene todas las columnas válidas. Las variantes manuales reducen "
             "el IP final y permiten inspeccionar cada dual y la evolución de "
             "ZLP; su costo es administrar explícitamente la iteración y el "
-            "tiempo remanente. Primal y dual deben alcanzar el mismo ZLP; una "
-            "diferencia de trazas puede deberse a degeneración y a distintos "
-            "caminos del solver. Una meseta de ZLP puede ser válida, pero el "
-            "pricing primal usa precios del dual equivalente para evitar "
-            "columnas que sólo son atractivas bajo una solución dual degenerada.",
+            "tiempo remanente. Primal y dual deben alcanzar el mismo ZLP para "
+            "el mismo catálogo; sus trayectorias pueden diferir por degeneración "
+            "y por los distintos paneles generados. Una meseta de ZLP también "
+            "puede aparecer cuando una columna atractiva no cambia el valor "
+            "óptimo de la relajación.",
             "",
             "El pricer nativo integra generación de columnas en el MIP de SCIP: "
             "el solver puede solicitar columnas mientras resuelve relajaciones "

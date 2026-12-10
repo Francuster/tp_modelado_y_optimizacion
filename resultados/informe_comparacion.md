@@ -10,7 +10,7 @@ Restricciones de recursos: **3**. Cota dual de sin GC: **414.000**.
 |---|---:|---:|---:|---:|
 | Mejor objetivo | **414.00** | **414.00** | **414.00** | **414.00** |
 | # cols IP final | 53110 | **9** | **9** | 56 |
-| Tiempo (s) | 43.860 | 0.063 | **0.047** | 15.250 |
+| Tiempo (s) | 40.547 | 0.078 | **0.062** | 15.125 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
@@ -27,7 +27,7 @@ Restricciones de recursos: **4**. Cota dual de sin GC: **164.000**.
 |---|---:|---:|---:|---:|
 | Mejor objetivo | **164.00** | **164.00** | **164.00** | **164.00** |
 | # cols IP final | 53375 | **14** | **14** | 39 |
-| Tiempo (s) | 47.312 | 0.141 | **0.093** | 3.094 |
+| Tiempo (s) | 40.953 | **0.093** | 0.094 | 4.516 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
@@ -43,19 +43,19 @@ Restricciones de recursos: **3**. Cota dual de sin GC: **324.605**.
 | Métrica | sin gc | cg primal | cg dual | cg nativo |
 |---|---:|---:|---:|---:|
 | Mejor objetivo | 323.00 | **324.00** | **324.00** | **324.00** |
-| # cols IP final | 50007 | **12** | **12** | 63 |
-| Tiempo (s) | 53.859 | 0.344 | **0.297** | 44.344 |
+| # cols IP final | 50007 | **12** | **12** | 55 |
+| Tiempo (s) | 57.015 | 0.282 | **0.281** | 44.188 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
 | sin_gc | 0 | timelimit | not_applicable | True |
 | cg_primal | 9 | optimal | optimal | True |
 | cg_dual | 9 | optimal | optimal | True |
-| cg_nativo | 59 | timelimit | integrated_mip | False |
+| cg_nativo | 51 | timelimit | integrated_mip | False |
 
 ## CG primal vs CG dual
 
-En el enfoque primal se desactiva el presolve del maestro primal y se seleccionan los precios resolviendo el dual restringido equivalente, verificando dualidad fuerte; en el enfoque dual se conserva la configuración por defecto. La resolución entera final usa presolve en ambos. Esta selección evita precios degenerados que pueden atraer columnas sin mejorar el ZLP.
+En el enfoque primal se desactiva el presolve del maestro y se extraen los precios directamente de las restricciones de recursos; en el enfoque dual se usan las variables duales de recursos y se conserva la configuración por defecto. La resolución entera final usa presolve en ambos. Por degeneración, el ZLP puede repetirse entre iteraciones.
 
 - **instancia_a:** ambas variantes usaron 6 iteraciones; ZLP primal y dual: `353.25;390.9375;392.5;404;407.38889;415.33333;416.66667`.
 - **instancia_b:** ambas variantes usaron 10 iteraciones; ZLP primal y dual: `64;141.53333;146.16071;152.77778;159.19685;161.02273;162.46774;163.30909;164.07921;164.58333;165`.
@@ -67,7 +67,7 @@ En el enfoque primal se desactiva el presolve del maestro primal y se selecciona
 
 ## Discusión
 
-El modelo sin GC entrega la referencia exacta cuando termina, pero mantiene todas las columnas válidas. Las variantes manuales reducen el IP final y permiten inspeccionar cada dual y la evolución de ZLP; su costo es administrar explícitamente la iteración y el tiempo remanente. Primal y dual deben alcanzar el mismo ZLP; una diferencia de trazas puede deberse a degeneración y a distintos caminos del solver. Una meseta de ZLP puede ser válida, pero el pricing primal usa precios del dual equivalente para evitar columnas que sólo son atractivas bajo una solución dual degenerada.
+El modelo sin GC entrega la referencia exacta cuando termina, pero mantiene todas las columnas válidas. Las variantes manuales reducen el IP final y permiten inspeccionar cada dual y la evolución de ZLP; su costo es administrar explícitamente la iteración y el tiempo remanente. Primal y dual deben alcanzar el mismo ZLP para el mismo catálogo; sus trayectorias pueden diferir por degeneración y por los distintos paneles generados. Una meseta de ZLP también puede aparecer cuando una columna atractiva no cambia el valor óptimo de la relajación.
 
 El pricer nativo integra generación de columnas en el MIP de SCIP: el solver puede solicitar columnas mientras resuelve relajaciones en los nodos de branching. Si esta fase no cierra dentro del presupuesto asignado, se resuelve un IP sobre las columnas reunidas para mejorar el incumbente, sin certificar el universo completo.
 

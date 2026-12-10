@@ -472,47 +472,6 @@ class Maestro:
         self.disenos[indice] = diseno
 
 
-def _seleccionar_duales_equivalentes(modelo: Maestro):
-    """Obtiene precios duales estables y verifica la dualidad fuerte."""
-    maestro_dual = Maestro(
-        modelo.instancia,
-        list(modelo.disenos.values()),
-        variante="dual",
-        nombre="maestro_dual_respaldo",
-    )
-    if modelo.deadline is not None:
-        restante = (
-            modelo.deadline
-            - time.monotonic()
-            - RESERVA_TIEMPO_SEGUNDOS
-        )
-        if restante <= TIEMPO_MINIMO_SOLVER:
-            return None, "timelimit"
-        maestro_dual.modelo.setParam("limits/time", restante)
-
-    maestro_dual.modelo.optimize()
-    estado = str(maestro_dual.modelo.getStatus()).lower()
-    if estado != "optimal" or maestro_dual.modelo.getNSols() == 0:
-        return None, estado
-
-    duales = [
-        maestro_dual.modelo.getVal(variable)
-        for variable in maestro_dual.variables_duales
-    ]
-    if any(not math.isfinite(valor) or abs(valor) >= 1e19 for valor in duales):
-        raise RuntimeError("El maestro dual no devolvió precios válidos")
-    if not math.isclose(
-        maestro_dual.modelo.getObjVal(),
-        modelo.modelo.getObjVal(),
-        rel_tol=1e-7,
-        abs_tol=1e-7,
-    ):
-        raise RuntimeError(
-            "Los objetivos de los maestros primal y dual no coinciden"
-        )
-    return duales, estado
-
-
 def resolver_GC_relajado(modelo: Maestro, catalogo=None) -> dict:
     """Resuelve el maestro LP y devuelve objetivo, catálogo y precios positivos."""
     modelo.modelo.optimize()
@@ -528,21 +487,10 @@ def resolver_GC_relajado(modelo: Maestro, catalogo=None) -> dict:
         }
 
     if modelo.variante == "primal":
-        # duales = [
-        #     max(0.0, -modelo.modelo.getDualsolLinear(restriccion))
-        #     for restriccion in modelo.restricciones
-        # ]
-        duales, estado_dual = _seleccionar_duales_equivalentes(modelo)
-        if duales is None:
-            return {
-                "estado": estado_dual,
-                "objetivo_lp": modelo.modelo.getObjVal(),
-                "duales": None,
-                "solucion": {
-                    indice: modelo.modelo.getVal(variable)
-                    for indice, variable in modelo.catalogo.items()
-                },
-            }
+        duales = [
+            max(0.0, -modelo.modelo.getDualsolLinear(restriccion))
+            for restriccion in modelo.restricciones
+        ]
     else:
         duales = [
             modelo.modelo.getVal(variable)

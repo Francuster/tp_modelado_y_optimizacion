@@ -92,16 +92,16 @@ diseños si la instancia no admite más patrones válidos.
 crear maestro LP con catálogo inicial y presolve desactivado
 mientras quede tiempo:
     resolver LP; si no es óptimo, detenerse
-    resolver el maestro dual equivalente con el catálogo actual
-    verificar igualdad de objetivos primal-dual y leer y_i
+    leer duales de las restricciones de recursos
     resolver pricing; si no hay costo reducido positivo, detenerse
     agregar esa columna al maestro
 resolver MIP entero con catálogo acumulado y tiempo remanente
 ```
 
-En CG primal, SCIP puede devolver un vector dual óptimo degenerado que atraiga
-columnas sin mejorar el ZLP. Por eso se seleccionan los precios resolviendo el
-dual restringido equivalente y se verifica dualidad fuerte antes del pricing.
+El pricing primal usa directamente los precios duales de las restricciones de
+recursos del maestro. Por degeneración, el ZLP puede permanecer igual tras
+agregar una columna; eso no implica por sí solo que los valores duales sean
+incorrectos.
 
 **CG dual**
 
