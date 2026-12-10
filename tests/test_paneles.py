@@ -183,7 +183,7 @@ class PanelesTests(unittest.TestCase):
         self.assertEqual(catalogo, [])
 
     def test_catalogo_de_instancias_del_repositorio(self):
-        esperados = {"instancia_a": [1, 3, 4], "instancia_b": [1, 3, 4]}
+        esperados = {"instancia_a": [1, 2, 4], "instancia_b": [1, 3, 4, 5]}
         for nombre, indices in esperados.items():
             with self.subTest(nombre=nombre):
                 catalogo = catalogo_inicial(

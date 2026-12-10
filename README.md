@@ -171,9 +171,10 @@ catálogo inicial, equivalencia de objetivos LP primal/dual, terminación del
 pricing y que la variante nativa agregue una columna en un nodo hijo del árbol,
 además de conservar un incumbente si el pricing se interrumpe.
 
-Los resultados versionados en `resultados/` son anteriores al IP de
-consolidación nativo. Regenerar la comparación con `python comparar.py` para
-obtener métricas actualizadas.
+Los resultados versionados en `resultados/` corresponden a una corrida de
+`python comparar.py` con el código y las instancias actuales. Los tiempos varían
+según el equipo: en una máquina más lenta o con otras cargas, `sin_gc` puede
+llegar al límite y terminar con `timelimit`.
 
 
 ````bash

@@ -4,37 +4,37 @@ Límite por método e instancia: **60 s**. El tiempo reportado cubre el algoritm
 
 ## instancia_a
 
-Restricciones de recursos: **3**. Cota dual de sin GC: **1014.000**.
+Restricciones de recursos: **3**. Cota dual de sin GC: **414.000**.
 
 | Métrica | sin gc | cg primal | cg dual | cg nativo |
 |---|---:|---:|---:|---:|
-| Mejor objetivo | **1014.00** | **1014.00** | **1014.00** | **1014.00** |
-| # cols IP final | 238207 | **40** | **40** | 42 |
-| Tiempo (s) | 16.297 | 1.078 | **0.875** | 2.266 |
+| Mejor objetivo | **414.00** | **414.00** | **414.00** | **414.00** |
+| # cols IP final | 53110 | **9** | **9** | 56 |
+| Tiempo (s) | 43.860 | 0.063 | **0.047** | 15.250 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
 | sin_gc | 0 | optimal | not_applicable | True |
-| cg_primal | 37 | optimal | optimal | True |
-| cg_dual | 37 | optimal | optimal | True |
-| cg_nativo | 38 | optimal | integrated_mip | True |
+| cg_primal | 6 | optimal | optimal | True |
+| cg_dual | 6 | optimal | optimal | True |
+| cg_nativo | 52 | optimal | integrated_mip | True |
 
 ## instancia_b
 
-Restricciones de recursos: **3**. Cota dual de sin GC: **527.000**.
+Restricciones de recursos: **4**. Cota dual de sin GC: **164.000**.
 
 | Métrica | sin gc | cg primal | cg dual | cg nativo |
 |---|---:|---:|---:|---:|
-| Mejor objetivo | **527.00** | **527.00** | **527.00** | **527.00** |
-| # cols IP final | 90878 | **18** | **18** | 68 |
-| Tiempo (s) | 6.953 | 0.219 | **0.156** | 44.313 |
+| Mejor objetivo | **164.00** | **164.00** | **164.00** | **164.00** |
+| # cols IP final | 53375 | **14** | **14** | 39 |
+| Tiempo (s) | 47.312 | 0.141 | **0.093** | 3.094 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
 | sin_gc | 0 | optimal | not_applicable | True |
-| cg_primal | 15 | optimal | optimal | True |
-| cg_dual | 15 | optimal | optimal | True |
-| cg_nativo | 64 | timelimit | integrated_mip | False |
+| cg_primal | 10 | optimal | optimal | True |
+| cg_dual | 10 | optimal | optimal | True |
+| cg_nativo | 34 | optimal | integrated_mip | True |
 
 ## instancia_c
 
@@ -43,22 +43,22 @@ Restricciones de recursos: **3**. Cota dual de sin GC: **324.605**.
 | Métrica | sin gc | cg primal | cg dual | cg nativo |
 |---|---:|---:|---:|---:|
 | Mejor objetivo | 323.00 | **324.00** | **324.00** | **324.00** |
-| # cols IP final | 50007 | **12** | **12** | 55 |
-| Tiempo (s) | 55.391 | 0.328 | **0.281** | 44.266 |
+| # cols IP final | 50007 | **12** | **12** | 63 |
+| Tiempo (s) | 53.859 | 0.344 | **0.297** | 44.344 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
 | sin_gc | 0 | timelimit | not_applicable | True |
 | cg_primal | 9 | optimal | optimal | True |
 | cg_dual | 9 | optimal | optimal | True |
-| cg_nativo | 51 | timelimit | integrated_mip | False |
+| cg_nativo | 59 | timelimit | integrated_mip | False |
 
 ## CG primal vs CG dual
 
 En el enfoque primal se desactiva el presolve del maestro primal y se seleccionan los precios resolviendo el dual restringido equivalente, verificando dualidad fuerte; en el enfoque dual se conserva la configuración por defecto. La resolución entera final usa presolve en ambos. Esta selección evita precios degenerados que pueden atraer columnas sin mejorar el ZLP.
 
-- **instancia_a:** ambas variantes usaron 37 iteraciones; ZLP primal y dual: `150;410;645;683.11538;692.8022;714.19281;716.5522;729.7;751.19646;767.37862;775.83333;789.78571;800.44048;817.2515;829.60488;844.4359;855.41575;868.39652;880.04167;888.38095;900.70238;911.5;921.91667;932.33333;942.52273;951.33333;960.08333;968;975.91667;983.83333;985.25;991.5;997.75;1003.5833;1009.25;1010.75;1012.75;1014.5`.
-- **instancia_b:** ambas variantes usaron 15 iteraciones; ZLP primal y dual: `130;325;427.34783;450.76364;456.53182;473.13047;477.00926;485.53333;502.4;514.26263;516.31111;520.81111;524.31111;525.86667;526.51852;527.22222`.
+- **instancia_a:** ambas variantes usaron 6 iteraciones; ZLP primal y dual: `353.25;390.9375;392.5;404;407.38889;415.33333;416.66667`.
+- **instancia_b:** ambas variantes usaron 10 iteraciones; ZLP primal y dual: `64;141.53333;146.16071;152.77778;159.19685;161.02273;162.46774;163.30909;164.07921;164.58333;165`.
 - **instancia_c:** ambas variantes usaron 9 iteraciones; ZLP primal y dual: `256;320.5;321.18182;323.95652;324.2;324.34529;324.54839;324.57831;324.59245;324.60498`.
 
 ## Observaciones de esta corrida
