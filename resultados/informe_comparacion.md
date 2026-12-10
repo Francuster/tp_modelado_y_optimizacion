@@ -10,7 +10,7 @@ Restricciones de recursos: **3**. Cota dual de sin GC: **414.000**.
 |---|---:|---:|---:|---:|
 | Mejor objetivo | **414.00** | **414.00** | **414.00** | **414.00** |
 | # cols IP final | 53110 | **9** | **9** | 56 |
-| Tiempo (s) | 40.547 | 0.078 | **0.062** | 15.125 |
+| Tiempo (s) | 39.641 | **0.047** | 0.063 | 14.422 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
@@ -27,7 +27,7 @@ Restricciones de recursos: **4**. Cota dual de sin GC: **164.000**.
 |---|---:|---:|---:|---:|
 | Mejor objetivo | **164.00** | **164.00** | **164.00** | **164.00** |
 | # cols IP final | 53375 | **14** | **14** | 39 |
-| Tiempo (s) | 40.953 | **0.093** | 0.094 | 4.516 |
+| Tiempo (s) | 34.015 | **0.078** | **0.078** | 3.125 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
@@ -43,15 +43,15 @@ Restricciones de recursos: **3**. Cota dual de sin GC: **324.605**.
 | Métrica | sin gc | cg primal | cg dual | cg nativo |
 |---|---:|---:|---:|---:|
 | Mejor objetivo | 323.00 | **324.00** | **324.00** | **324.00** |
-| # cols IP final | 50007 | **12** | **12** | 55 |
-| Tiempo (s) | 57.015 | 0.282 | **0.281** | 44.188 |
+| # cols IP final | 50007 | **12** | **12** | 63 |
+| Tiempo (s) | 56.657 | **0.281** | 0.296 | 44.453 |
 
 | Variante | Iteraciones | Estado solver | Estado LP/MIP | Pricing cerrado |
 |---|---:|---|---|---|
 | sin_gc | 0 | timelimit | not_applicable | True |
 | cg_primal | 9 | optimal | optimal | True |
 | cg_dual | 9 | optimal | optimal | True |
-| cg_nativo | 51 | timelimit | integrated_mip | False |
+| cg_nativo | 59 | timelimit | integrated_mip | False |
 
 ## CG primal vs CG dual
 
